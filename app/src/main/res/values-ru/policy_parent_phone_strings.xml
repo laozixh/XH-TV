@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="policy_phone_back">Назад</string>
+    <string name="policy_phone_refresh">Обновить</string>
+    <string name="policy_phone_rail_hint">Нажмите строку, чтобы показать её справа</string>
+    <string name="policy_phone_remote_locked">Сначала включите детский режим</string>
+    <string name="policy_phone_child_off_body">Когда детский режим включён, ребёнок может пользоваться только защищёнными приложениями, а вы можете сканировать код и управлять устройством с телефона.</string>
+    <string name="policy_phone_enable_child">Включить детский режим</string>
+    <string name="policy_phone_parent_qr_desc">QR-код родительского центра</string>
+    <string name="policy_phone_child_qr_caption">Отсканируйте камерой телефона, чтобы открыть родительский центр</string>
+    <string name="policy_phone_web_hint">Работает в той же сети Wi-Fi. Код обновляется при изменении адреса.</string>
+    <string name="policy_phone_web_action_network">Проверьте, что телефон и устройство в одной сети Wi-Fi</string>
+    <string name="policy_phone_web_action_proxy">Проверьте настройки прокси родительского центра</string>
+    <string name="policy_phone_web_action_restart">Закройте и снова откройте родительский центр</string>
+    <string name="policy_phone_remote_prereq_title">Детский режим выключен</string>
+    <string name="policy_phone_remote_prereq_body">Сначала включите детский режим, затем привяжите это устройство и управляйте им с телефона.</string>
+    <string name="policy_phone_bind_intro">После привязки время просмотра, приложения и правила этого устройства управляются из мини-программы «Родительское приложение» на телефоне.</string>
+    <string name="policy_phone_bind_start">Начать привязку</string>
+    <string name="policy_phone_mini_qr_desc">Код мини-программы</string>
+    <string name="policy_phone_bind_device">Привязать это устройство</string>
+    <string name="policy_phone_device_qr_desc">Код привязки устройства</string>
+    <string name="policy_phone_bind_note">Не закрывайте страницу во время привязки; код действует один раз.</string>
+    <string name="policy_phone_wait_config_body">Устройство привязано на телефоне; ожидание облачной конфигурации. Приложение повторит попытку автоматически.</string>
+    <string name="policy_phone_bound_qr_caption">Сканируйте в мини-программе, чтобы управлять устройством в любое время</string>
+    <string name="policy_phone_garden_title">Родительское приложение</string>
+    <string name="policy_phone_garden_desc">Приложение для отметок ребёнка. После привязки оно скачивается автоматически; когда будет готово, нажмите «Установить».</string>
+    <string name="policy_phone_garden_checking">Проверка последней версии…</string>
+    <string name="policy_phone_garden_downloading">Скачивание %1$d%%</string>
+    <string name="policy_phone_garden_downloaded">Скачано %1$s; можно установить</string>
+    <string name="policy_phone_garden_installed">Установлено %1$s</string>
+    <string name="policy_phone_garden_failed">Не удалось скачать. Повторите попытку.</string>
+    <string name="policy_phone_garden_not_published">Родительское приложение ещё не опубликовано для этой среды.</string>
+    <string name="policy_phone_garden_invalid">Сведения о версии неполные. Повторите позже.</string>
+    <string name="policy_phone_garden_verify">Скачанный пакет не прошёл проверку. Повторите попытку.</string>
+    <string name="policy_phone_garden_storage">Хранилище телефона недоступно. Повторите попытку.</string>
+    <string name="policy_phone_garden_install">Установить</string>
+    <string name="policy_phone_garden_retry">Повторить</string>
+    <string name="policy_phone_garden_need_permission">Разрешите этому приложению устанавливать приложения, затем установите Родительское приложение.</string>
+    <string name="policy_phone_garden_open_settings">Открыть настройки</string>
+    <string name="policy_phone_wait_apply_body">Изменения с телефона вступят в силу после следующей синхронизации устройства.</string>
+    <string name="policy_phone_managed_hint">Код привязки больше не действует; плейлисты, правила и лимиты изменяются в мини-программе.</string>
+    <string name="policy_phone_pause_limit">Лимит паузы</string>
+    <string name="policy_phone_disable_title">Выключить детский режим?</string>
+    <string name="policy_phone_disable_body">Ребёнок сможет пользоваться устройством без ограничений; включить снова можно в родительском центре.</string>
+    <string name="policy_phone_cancel">Отмена</string>
+    <string name="policy_phone_disable_confirm">Выключить</string>
+</resources>

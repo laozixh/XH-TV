@@ -222,6 +222,8 @@ object AerialSettings {
     private fun hash(pin: String): String =
         MessageDigest.getInstance("SHA-256").digest("aerial:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
 
+    fun pinMatches(pin: String): Boolean = pinHash != null && hash(pin) == pinHash
+
     fun chooseOneRowHome(on: Boolean) {
         oneRowHome = on
         save { putBoolean("one_row_home", on) }

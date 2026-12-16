@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
-<title>AC+ TV Launcher 设置</title>
+<title>XH-TV 设置</title>
 <style>
   :root {
     --bg: #f2f2f7; --card: #ffffff; --label: #000; --secondary: rgba(60,60,67,.6); --tertiary: rgba(60,60,67,.3);
@@ -379,7 +379,7 @@
   <pre class="diag" id="diag" hidden></pre>
   <div class="row" id="diagActions" hidden>
     <button class="btn" id="diagCopy" data-i18n="diag_copy"></button>
-    <a class="btn plain" id="diagGithub" href="https://github.com/pengchujin/aerial-tv/issues/new?template=device.yml" target="_blank" rel="noopener" data-i18n="diag_github"></a>
+    <a class="btn plain" id="diagGithub" href="https://github.com/xh-tv/xh-tv/issues/new?template=device.yml" target="_blank" rel="noopener" data-i18n="diag_github"></a>
   </div>
   <p class="foot" data-i18n="feedback_hint"></p>
 </section>
@@ -657,7 +657,7 @@ const TEXTS = {
   "輸入城市，例如 台北 / 香港 / 廣州",
   "設定",
   "回饋問題",
-  "這台電視上 AC+ 有問題，或想讓 AC+ 適配它：複製診斷資訊，貼進 GitHub 的「機型適配」回饋裡。裡面是機型、系統版本、桌面接管狀態、訊號源和日誌，不含帳號、Wi-Fi 名稱、IP 位址和照片。",
+  "這台電視上 XH-TV 有問題，或想讓 XH-TV 適配它：複製診斷資訊，貼進 GitHub 的「機型適配」回饋裡。裡面是機型、系統版本、桌面接管狀態、訊號源和日誌，不含帳號、Wi-Fi 名稱、IP 位址和照片。",
   "顯示診斷資訊",
   "複製",
   "去 GitHub 回饋",
@@ -1494,7 +1494,7 @@ $('#diagGithub').onclick = (e) => {
   if (model) { q.set('title', '[机型] ' + model); q.set('model', model); }
   if (version) q.set('version', 'Aerial ' + version);
   if (profile) q.set('profile', profile);
-  e.currentTarget.href = 'https://github.com/pengchujin/aerial-tv/issues/new?' + q;
+  e.currentTarget.href = 'https://github.com/xh-tv/xh-tv/issues/new?' + q;
   toast(t(copyDiag() ? 'toast_diag_paste' : 'toast_copy_manual'));
 };
 function copyEl(el) {

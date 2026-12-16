@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>XH-TV</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #fff; --label: #000; --secondary: rgba(60,60,67,.62); --sep: rgba(60,60,67,.18); --tint: #007aff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000; --card: #1c1c1e; --label: #fff; --secondary: rgba(235,235,245,.62); --sep: rgba(84,84,88,.6); --tint: #0a84ff;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--label);
+    font: 17px/1.38 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "MiSans", system-ui, sans-serif;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 30px; line-height: 1.16; letter-spacing: -.02em; margin: 0 4px 8px; }
+  .lead { margin: 0 4px 18px; color: var(--secondary); font-size: 15px; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px; font-size: 15px; }
+  .after { margin: 24px 4px 0; color: var(--secondary); font-size: 14px; }
+  .doc { display: inline-block; margin: 10px 4px 0; color: var(--tint); font-size: 14px; text-decoration: none; }
+  a { color: var(--tint); }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-i18n="title"></h1>
+  <p class="lead" data-i18n="lead"></p>
+  <div class="card" data-i18n="body"></div>
+  <p class="after" data-i18n="after"></p>
+  <a class="doc" href="https://github.com/xh-tv/xh-tv" target="_blank" rel="noopener" data-i18n="doc"></a>
+</main>
+<script>
+const TEXTS = {
+  zh: {
+    title: 'XH-TV 在电视本地运行',
+    lead: 'XH-TV 的桌面、儿童模式、时间规则与学习功能都在电视上本地运行，不需要在电脑上安装任何服务或脚本。',
+    body: '状态检查发现部分服务尚未开启，通常重启电视或重新打开 XH-TV 即可恢复。若问题持续，请回到电视点击「重新检查」。',
+    after: '本应用默认不启用远程管理或云端服务，所有数据保存在设备本地。',
+    doc: '查看项目主页',
+  },
+  en: {
+    title: 'XH-TV runs entirely on your TV',
+    lead: 'XH-TV keeps its launcher, child mode, time rules and learning features on the TV itself. No service or script needs to be installed on a computer.',
+    body: 'Status Check found some services that are not on yet. Restarting the TV or reopening XH-TV usually brings them back. If the problem continues, return to the TV and choose Check again.',
+    after: 'Remote management and cloud services are off by default. All data stays on the device.',
+    doc: 'Project home',
+  },
+  ru: {
+    title: 'XH-TV работает полностью на телевизоре',
+    lead: 'Лаунчер, детский режим, правила времени и учебные функции XH-TV работают локально на телевизоре. Устанавливать службы или скрипты на компьютер не нужно.',
+    body: 'Проверка состояния нашла службы, которые ещё не включены. Обычно помогает перезапуск телевизора или повторное открытие XH-TV. Если проблема остаётся, вернитесь к телевизору и нажмите «Проверить снова».',
+    after: 'Удалённое управление и облачные службы по умолчанию отключены. Все данные хранятся на устройстве.',
+    doc: 'Страница проекта',
+  },
+  uk: {
+    title: 'XH-TV працює повністю на телевізорі',
+    lead: 'Лаунчер, дитячий режим, правила часу та навчальні функції XH-TV працюють локально на телевізорі. Встановлювати служби чи скрипти на комп’ютер не потрібно.',
+    body: 'Перевірка стану виявила служби, які ще не ввімкнено. Зазвичай допомагає перезапуск телевізора або повторне відкриття XH-TV. Якщо проблема залишається, поверніться до телевізора й натисніть «Перевірити знову».',
+    after: 'Віддалене керування та хмарні служби вимкнено за замовчуванням. Усі дані зберігаються на пристрої.',
+    doc: 'Сторінка проєкту',
+  },
+  kk: {
+    title: 'XH-TV толығымен теледидарда жұмыс істейді',
+    lead: 'XH-TV лаунчері, балалар режимі, уақыт ережелері және оқу функциялары теледидарда жергілікті түрде жұмыс істейді. Компьютерге қызмет немесе скрипт орнатудың қажеті жоқ.',
+    body: 'Күй тексеруі әлі қосылмаған қызметтерді тапты. Әдетте теледидарды қайта іске қосу немесе XH-TV-ді қайта ашу көмектеседі. Мәселе жалғасса, теледидарға оралып, «Қайта тексеру» түймесін басыңыз.',
+    after: 'Қашықтан басқару және бұлттық қызметтер әдепкі бойынша өшірулі. Барлық деректер құрылғыда сақталады.',
+    doc: 'Жоба беті',
+  },
+};
+
+const LANG_ORDER = ['zh', 'en', 'ru', 'uk', 'kk'];
+function pickLang() {
+  const asked = new URLSearchParams(location.search).get('lang');
+  const prefs = [asked, ...(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''])];
+  for (const value of prefs) {
+    const lang = String(value || '').toLowerCase().split('-')[0];
+    if (TEXTS[lang]) return lang;
+  }
+  return 'en';
+}
+
+const lang = pickLang();
+const t = TEXTS[lang];
+document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+document.title = t.title;
+document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t[e.dataset.i18n]; });
+</script>
+</body>
+</html>

@@ -39,6 +39,12 @@ data class AppEntry(
     val source: TvSource? = null,
     val folder: Folder? = null,
     val shortcut: Intent? = null,
+    /**
+     * False while child mode hides uninstall surfaces: the app menu then omits "App info" and
+     * "Uninstall". Arranged by HomeViewModel from the device-level system-entry switch, so the
+     * catalog stays policy-free.
+     */
+    val manageable: Boolean = true,
 ) {
     val key: String get() = packageName
 
@@ -182,6 +188,8 @@ object AppCatalog {
     @Volatile var home: List<AppEntry> = emptyList()
     @Volatile var folderApps: Map<String, List<AppEntry>> = emptyMap()
     @Volatile var hiddenApps: List<AppEntry> = emptyList()
+    /** What Kids and Elders mode can show (HomeViewModel.kidsCandidates), for the phone page. */
+    @Volatile var kidsCandidates: List<AppEntry> = emptyList()
 
     @Volatile var layout: LayoutOps? = null
 

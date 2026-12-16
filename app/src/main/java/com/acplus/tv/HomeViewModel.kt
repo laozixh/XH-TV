@@ -2,9 +2,11 @@ package com.acplus.tv
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.content.res.Resources
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -30,7 +32,17 @@ import com.acplus.tv.apps.TopShelfContent
 import com.acplus.tv.apps.TileArtFactory
 import com.acplus.tv.apps.folderEntry
 import com.acplus.tv.apps.sourceEntry
+import com.acplus.tv.guard.GuardHealth
+import com.acplus.tv.guard.GuardSetup
+import com.acplus.tv.policy.PolicyHomeReady
+import com.acplus.tv.policy.PolicyModeCoordinator
+import com.acplus.tv.policy.PolicyProduct
+import com.acplus.tv.policy.SourceEntrySettings
+import com.acplus.tv.policy.SystemEntrySettings
 import com.acplus.tv.settings.AerialSettings
+import com.acplus.tv.settings.Restricted
+import com.planyourtv.policy.GuardStatus
+import com.planyourtv.policy.PolicyMode
 import com.acplus.tv.system.XgimiBoost
 import com.acplus.tv.system.Brightness
 import com.acplus.tv.system.DiagLog
@@ -53,6 +65,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,9 +88,12 @@ sealed interface Overlay {
     data object Weather : Overlay
     data object QuickStore : Overlay
     data class Pin(val mode: PinMode, val onDone: () -> Unit) : Overlay
+    data object About : Overlay
+    data object Kids : Overlay
+    data object SuperControl : Overlay
 }
 
-enum class CcPage { Main, Inputs, InputSettings, Setup, Update }
+enum class CcPage { Main, Inputs, InputSettings, Setup, Update, KidsWall }
 
 enum class ControlCenterFocus { Default, Personalize }
 
@@ -93,13 +110,23 @@ const val STORE_TILE_KEY = "com.acplus.tv.store"
 
 private val BOOT_CATCH_UP_MS = listOf(60_000L, 180_000L)
 
+/** Set once the first-install guard notice was shown, or when that installation turned out healthy. */
+private const val STATUS_PROMPT_SEEN = "status_prompt_seen"
+
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
-    private val store = LayoutStore(app)
+    private val store: LayoutStore get() = PolicyProduct.layoutStore(getApplication())
     private var all: List<AppEntry> = emptyList()
 
     var apps by mutableStateOf<List<AppEntry>>(emptyList()); private set
     var hiddenApps by mutableStateOf<List<AppEntry>>(emptyList()); private set
+
+    /**
+     * Every tile Kids and Elders mode can show, in the owner's Home order: Home's apps with each
+     * folder's in its place, the hidden apps, then the inputs not pinned to Home. Only filled while
+     * the mode is on or being set up.
+     */
+    var kidsCandidates by mutableStateOf<List<AppEntry>>(emptyList()); private set
 
     var folderApps by mutableStateOf<Map<String, List<AppEntry>>>(emptyMap()); private set
 
@@ -112,6 +139,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var network by mutableStateOf(NetworkStatus()); private set
     var volume by mutableStateOf(VolumeStatus()); private set
     var sources by mutableStateOf<List<TvSource>>(emptyList()); private set
+    val shownSources: List<TvSource> get() = sources
     var homeStatus by mutableStateOf(HomeStatus.NotDefault); private set
 
     var brightness by mutableStateOf<Float?>(null); private set
@@ -148,6 +176,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var screensaverVisible by mutableStateOf(false)
     val screensaverSkips = ScreensaverSkips()
 
+    /** Whether the guard and the permissions that keep it alive are on; null until the first read. */
+    var guardHealth by mutableStateOf<GuardHealth?>(null); private set
+    var guardHealthChecking by mutableStateOf(false); private set
+    var guardHealthRepairing by mutableStateOf(false); private set
+
+    /** The one-time first-install notice; never shown again after it is dismissed. */
+    var showGuardStatusPrompt by mutableStateOf(false); private set
+
     private val layoutOps: LayoutOps = object : LayoutOps {
         override fun move(key: String, target: String) { store.move(key, target); arrange() }
         override fun moveInFolder(key: String, target: String) { store.moveInFolder(key, target); arrange() }
@@ -159,6 +195,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var loadJob: Job? = null
+    private var guardHealthJob: Job? = null
 
     private val customIconsChanged: () -> Unit = {
         DiagLog.i("custom icons changed; reloading Home")
@@ -166,10 +203,17 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // Install the product policy before the first AppCatalog query.
+        PolicyProduct.install(context)
+        // If the parent unbound this TV, lock it at the next start. A locally
+        // unbound TV stays on its binding screen until the parent scans it.
+        viewModelScope.launch(Dispatchers.IO) { PolicyProduct.syncOnStartup() }
         AppCatalog.renameFolder = ::renameFolder
         AppCatalog.pinSource = ::pinSourceById
         AppCatalog.layout = layoutOps
         reload()
+        // Policy changes (redemption, session end, remote update) reload Home.
+        viewModelScope.launch { PolicyModeCoordinator.revision.drop(1).collect { reload() } }
         viewModelScope.launch(Dispatchers.Default) {
             for (level in brightnessSteps) SystemProbe.setXgimiBrightnessLevel(level)
         }
@@ -183,10 +227,37 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
         CustomIcons.onChange(customIconsChanged)
         viewModelScope.launch { snapshotFlow { IconLibrary.version }.drop(1).collect { reload() } }
-        offerSetupOnce()
+        refreshGuardHealth()
+        offerGuardStatusPromptOnce()
         viewModelScope.launch { snapshotFlow { SourceLooks.all }.drop(1).collect { if (loaded) arrange() } }
         viewModelScope.launch { snapshotFlow { AppNames.all }.drop(1).collect { if (loaded) arrange() } }
         viewModelScope.launch { snapshotFlow { AerialSettings.previewApps }.drop(1).collect { if (loaded) arrange() } }
+        // The parent-center source/system-entry switches and the session gate change whether
+        // pinned inputs and maker entries join the grid. The policy state ticks every second in a
+        // session, so keep only changes to the resulting gates.
+        viewModelScope.launch {
+            combine(
+                SourceEntrySettings.visible,
+                SystemEntrySettings.visible,
+                PolicyModeCoordinator.state,
+            ) { _, _, _ ->
+                PolicyModeCoordinator.sourceEntriesAllowed() to
+                    PolicyModeCoordinator.appManagementAllowed()
+            }.distinctUntilChanged().drop(1).collect { if (loaded) arrange() }
+        }
+        // Into or out of Kids and Elders mode, or its tiles chosen: another Home.
+        viewModelScope.launch {
+            snapshotFlow { listOf(Restricted.active, Restricted.enabled, Restricted.allowed, overlay == Overlay.Kids, AerialSettings.pinSet) }.drop(1).collect {
+                if (loaded) { arrange(); prepareFaces() }
+            }
+        }
+        // What the mode keeps away or warns of, said at the top of Home.
+        viewModelScope.launch {
+            snapshotFlow { Restricted.blocked }.drop(1).collect { b ->
+                if (b != null) notify(context.getString(R.string.kids_blocked, b.first), Glyph.Kids)
+            }
+        }
+        viewModelScope.launch { snapshotFlow { Restricted.warning }.drop(1).collect { w -> if (w != null) notify(w.first, Glyph.Kids) } }
         viewModelScope.launch {
             snapshotFlow { AerialSettings.homeColumns }.drop(1).collect {
                 if (TileArtFactory.fitColumns()) reload() else if (loaded) prepareFaces()
@@ -194,18 +265,96 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun offerSetupOnce() {
-        val prefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-        if (prefs.getBoolean("setup_offered", false)) return
+    /**
+     * A first installation gets one notice, if the guard is still not ready after Home Guard has
+     * had time to bind. A second read five seconds later keeps a slow boot from being reported as
+     * broken; updates never show it, because the APK's first and last install times then differ.
+     * The status row under Parental controls stays available after this notice is gone.
+     */
+    private fun offerGuardStatusPromptOnce() {
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (prefs.getBoolean(STATUS_PROMPT_SEEN, false)) return
+        if (!installedFresh()) return
         viewModelScope.launch {
-            delay(4_000)
-            val granted = context.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-            val status = SystemProbe.homeStatus(context)
-            if (status == HomeStatus.NotDefault && !granted && (overlay != Overlay.None || screensaverVisible)) return@launch
-            prefs.edit().putBoolean("setup_offered", true).apply()
-            if (status == HomeStatus.NotDefault && !granted) overlay = Overlay.ControlCenter(CcPage.Main)
+            delay(10_000)
+            var health = withContext(Dispatchers.IO) { GuardHealth.read(context) }
+            guardHealth = health
+            if (!health.coreBroken) {
+                prefs.edit().putBoolean(STATUS_PROMPT_SEEN, true).apply()
+                return@launch
+            }
+            delay(5_000)
+            health = withContext(Dispatchers.IO) { GuardHealth.read(context) }
+            guardHealth = health
+            if (!health.coreBroken) {
+                prefs.edit().putBoolean(STATUS_PROMPT_SEEN, true).apply()
+                return@launch
+            }
+            if (!guardPromptAllowed()) return@launch
+            prefs.edit().putBoolean(STATUS_PROMPT_SEEN, true).apply()
+            showGuardStatusPrompt = true
         }
+    }
+
+    /** True only for the first launch of a fresh install, false after every update. */
+    private fun installedFresh(): Boolean = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.firstInstallTime == info.lastUpdateTime
+    }.getOrDefault(false)
+
+    /** The child must not get the notice, and Home must be the thing on screen when it appears. */
+    private fun guardPromptAllowed(): Boolean {
+        val state = PolicyModeCoordinator.state.value
+        if (!state.loaded) return false
+        if (state.mode != PolicyMode.NONE && state.guardState != GuardStatus.PARENT_OVERRIDE) return false
+        if (overlay != Overlay.None || screensaverVisible) return false
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return power?.isInteractive != false
+    }
+
+    fun dismissGuardStatusPrompt() {
+        showGuardStatusPrompt = false
+    }
+
+    fun refreshGuardHealth() {
+        guardHealthJob?.cancel()
+        guardHealthJob = viewModelScope.launch {
+            guardHealthChecking = true
+            val health = withContext(Dispatchers.IO) { GuardHealth.read(context) }
+            guardHealth = health
+            guardHealthChecking = false
+        }
+    }
+
+    /** Re-enable or rebind the guard when WRITE_SECURE_SETTINGS allows it, then read it again. */
+    fun repairGuard() {
+        if (guardHealthRepairing || guardHealth?.selfHeal != true) return
+        guardHealthRepairing = true
+        viewModelScope.launch {
+            try {
+                val justEnabled = withContext(Dispatchers.IO) { GuardSetup.ensureEnabled(context) }
+                if (!justEnabled) withContext(Dispatchers.IO) { GuardSetup.rebindIfStalled(context) }
+                // A rebind writes the list, waits 1.5 s, and writes it again.
+                delay(2_500)
+                guardHealth = withContext(Dispatchers.IO) { GuardHealth.read(context) }
+            } finally {
+                guardHealthRepairing = false
+            }
+        }
+    }
+
+    fun openGuardStatusCheck() {
+        showGuardStatusPrompt = false
+        refreshGuardHealth()
+        overlay = Overlay.ControlCenter(CcPage.Setup)
+    }
+
+    fun openSuperControl() {
+        overlay = Overlay.SuperControl
+    }
+
+    fun closeSuperControl() {
+        overlay = Overlay.ControlCenter(CcPage.Setup)
     }
 
     private var packagesSeen = 0
@@ -306,14 +455,28 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun arrange() {
-        val pinned = sources.filter { it.id in AerialSettings.pinnedSources }.map { sourceEntry(context, it) }
+        // The store and the layout switch together: a scope change waits for this step.
+        PolicyProduct.commitLayoutScope()
+        // Pinned TV inputs share the grid, order and hiding with the apps.
+        val pinned = sources
+            .filter { it.id in AerialSettings.pinnedSources && PolicyModeCoordinator.allowsSourceEntry(it.id) }
+            .map { sourceEntry(context, it) }
         AppCatalog.pinnedSources = pinned
         AppCatalog.sources = sources
         Wallpapers.setSources(
             sources.filter { (it.kind == SourceKind.Hdmi || it.kind == SourceKind.DisplayPort) && '/' in it.id }
                 .map { it.id to (it.deviceName?.let { d -> "${it.label} · $d" } ?: it.label) },
         )
-        val named = all.map { e -> AppNames.of(e.key)?.let { e.copy(label = it) } ?: e }
+        // Names typed on the phone page stand in for the apps' own, everywhere Home shows one.
+        // Policy filtering stays at this presentation layer: AppCatalog keeps the full tile
+        // cache, and an APPS grant only changes what is handed to LayoutStore.
+        val managementAllowed = PolicyModeCoordinator.appManagementAllowed()
+        val named = all
+            .map { e -> AppNames.of(e.key)?.let { e.copy(label = it) } ?: e }
+            // Child mode also takes "App info" and "Uninstall" out of every app's menu. The
+            // catalog itself stays policy-free; this arranged copy is what the menu reads.
+            .map { e -> if (managementAllowed) e else e.copy(manageable = false) }
+            .filter { PolicyModeCoordinator.allowsHomePackage(it.packageName) }
         // The weather tile goes through the layout store with the real apps:
         // a new key is appended at the end of the saved order, so existing
         // users find it last and drag it where they want; on a fresh install
@@ -326,14 +489,62 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 ?: TileArtFactory.forFolder(shown).also { folderArt[folder.id] = shown to it }
             folderEntry(folder, art)
         }
-        val home = AerialSettings.previewApps.takeIf { it > 0 }?.let { arrangement.home.take(it) } ?: arrangement.home
-        apps = home
+        // With a PIN set the phone page can set the mode up too.
+        val kids = Restricted.enabled || overlay == Overlay.Kids || AerialSettings.pinSet
+        kidsCandidates = if (!kids) emptyList() else {
+            val unpinned = shownSources
+                .filter { it.id !in AerialSettings.pinnedSources && PolicyModeCoordinator.allowsSourceEntry(it.id) }
+                .map { sourceEntry(context, it) }
+            arrangement.home.flatMap { e -> e.folder?.let { arrangement.folders[it.id].orEmpty() } ?: listOf(e) } +
+                arrangement.hidden + unpinned
+        }
+        AppCatalog.kidsCandidates = kidsCandidates
+        if (kids) noteKidsPackages()
+        apps = when {
+            Restricted.active -> Restricted.allowed.mapNotNull { key -> kidsCandidates.firstOrNull { it.key == key } }
+            else -> AerialSettings.previewApps.takeIf { it > 0 }?.let { arrangement.home.take(it) } ?: arrangement.home
+        }
         AppCatalog.home = arrangement.home
         AppCatalog.folderApps = arrangement.folders
         AppCatalog.hiddenApps = arrangement.hidden
         AppCatalog.folders = arrangement.home.filter { it.folder != null }
         folderApps = arrangement.folders
         hiddenApps = arrangement.hidden
+        PolicyHomeReady.mark(PolicyModeCoordinator.accessFingerprint())
+    }
+
+    /** Each input intent's player package, by the intent's URI: resolving it is a PackageManager query. */
+    private val players = HashMap<String, String?>()
+
+    private fun playerOf(source: TvSource): String? = players.getOrPut(source.intent.toUri(0)) {
+        source.intent.component?.packageName
+            ?: runCatching { context.packageManager.resolveActivity(source.intent, 0)?.activityInfo?.packageName }.getOrNull()
+    }
+
+    /** The packages Home Guard lets through in the mode, and the inputs' players it keeps away otherwise. */
+    private fun noteKidsPackages() {
+        val allowed = kidsCandidates.filter { it.key in Restricted.allowed }
+            .mapNotNullTo(HashSet()) { e -> e.source?.let(::playerOf) ?: e.component.packageName }
+        Restricted.notePackages(allowed, sources.mapNotNullTo(HashSet(), ::playerOf))
+    }
+
+    /**
+     * Leaves Kids and Elders mode for now, once the PIN is right; it comes back by itself. The PIN
+     * also unlocks the rest, as any PIN entry does: the parent who just typed it was asked again on
+     * opening Settings right after (issue #718). Locked again as ever, on an app, the screensaver,
+     * standby or Home.
+     */
+    fun leaveKidsMode() {
+        overlay = Overlay.Pin(PinMode.Unlock) {
+            Restricted.suspend()
+            overlay = Overlay.None
+        }
+    }
+
+    /** Opens the mode's setup: with the PIN, or choosing one first, since leaving the mode needs it. */
+    fun setUpKidsMode() {
+        if (!AerialSettings.pinSet) overlay = Overlay.Pin(PinMode.Create) { overlay = Overlay.Kids }
+        else whenUnlocked { overlay = Overlay.Kids }
     }
 
     // The Weather page tile. Rebuilt when the tile size changes with the
@@ -423,17 +634,84 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun entry(key: String): AppEntry? = apps.firstOrNull { it.key == key } ?: folderApps.values.flatten().firstOrNull { it.key == key } ?: hiddenApps.firstOrNull { it.key == key }
 
+    /**
+     * Tiles for the parent's study list, using every installed app rather than Home's visible
+     * arrangement: a study app stays on the lock desktop even when it is hidden from Home or put
+     * in a folder. The order is the catalog's own, so the row matches the TV's app list.
+     */
+    fun studyApps(packages: Set<String>): List<AppEntry> {
+        if (packages.isEmpty()) return emptyList()
+        return all
+            .asSequence()
+            .filter { it.packageName in packages }
+            .map { e -> AppNames.of(e.key)?.let { e.copy(label = it) } ?: e }
+            .toList()
+    }
+
+    /**
+     * Tiles for the configured entertainment apps on the lock desktop. They are quiz triggers,
+     * not launch shortcuts: the lock screen never starts these apps itself. Only Home's visible
+     * arrangement is used (folder contents included, hidden apps excluded): an icon the child
+     * cannot open after the session starts would be a dead end, and these are the faces Home has
+     * already warmed. The order is Home's own.
+     */
+    fun timedApps(packages: Set<String>): List<AppEntry> {
+        if (packages.isEmpty()) return emptyList()
+        return (apps + folderApps.values.flatten())
+            .asSequence()
+            .filter { it.packageName in packages }
+            .distinctBy { it.packageName }
+            .map { e -> AppNames.of(e.key)?.let { e.copy(label = it) } ?: e }
+            .toList()
+    }
+
     fun folders() = store.folders()
 
     fun putInFolder(key: String, id: String?): String {
-        val names = context.resources.getStringArray(R.array.folder_names)
-        val app = entry(key)
-        val base = if (app != null && !app.removable && app.source == null) names[0] else context.getString(R.string.folder_default)
-        val taken = store.folders().map { it.name }.toSet()
-        val name = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.first { it !in taken }
-        val folder = store.putInFolder(key, id, name)
+        val folder = store.putInFolder(key, id, folderName(key))
         arrange()
         return FOLDER_KEY_PREFIX + folder
+    }
+
+    /**
+     * PHONE-SEAM: drops the finger-dragged Home tile [key] onto [target]'s tile, as the iPad
+     * does: into the folder the target is, or into a new folder holding both, which takes the
+     * target's place. Returns the folder's key, or null when the drop means nothing.
+     */
+    fun dropOnTile(key: String, target: String): String? {
+        val folder = store.mergeInto(key, target, folderName(target)) ?: return null
+        arrange()
+        return FOLDER_KEY_PREFIX + folder
+    }
+
+    /**
+     * PHONE-SEAM: drops the folder-held [key] onto Home slot [to] in the open folder's drag, the
+     * iPad way: the app leaves its folder and takes that slot, shifting the rest. The target is
+     * read from the visible tiles before the store mutates the order; no drop means no change.
+     */
+    fun dropOutOfFolder(key: String, to: Int) {
+        val target = apps.getOrNull(to)?.key
+        if (store.moveOutOfFolder(key, target)) arrange()
+    }
+
+    /**
+     * PHONE-SEAM: drops the folder-held [key] onto the Home tile [target], folding them into a
+     * folder as [dropOnTile] does. Returns the folder's key, or null when nothing changed.
+     */
+    fun dropOutOfFolderOnTile(key: String, target: String): String? {
+        val folder = store.mergeOutOfFolder(key, target, folderName(target)) ?: return null
+        arrange()
+        return FOLDER_KEY_PREFIX + folder
+    }
+
+    /** A new folder's name: after the firmware-apps one when it folds one, else "Folder", numbered. */
+    private fun folderName(forKey: String): String {
+        val names = context.resources.getStringArray(R.array.folder_names)
+        val app = entry(forKey)
+        // Firmware apps are what most folders on a TV are for.
+        val base = if (app != null && !app.removable && app.source == null) names[0] else context.getString(R.string.folder_default)
+        val taken = store.folders().map { it.name }.toSet()
+        return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.first { it !in taken }
     }
 
     fun takeOutOfFolder(key: String) {
@@ -652,6 +930,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun endMove() { movingKey = null }
 
+    /**
+     * PHONE-SEAM: drops the finger-dragged app [key] onto slot [to] of Home. The phone home picks
+     * an app up and puts it down in one gesture, so this skips the transient move mode that
+     * [startMove] opens for the remote.
+     */
+    fun dropMove(key: String, to: Int) {
+        val from = apps.indexOfFirst { it.key == key }
+        if (from < 0 || to !in apps.indices || to == from) return
+        store.move(key, apps[to].key)
+        arrange()
+    }
+
     fun onHomePressed(resetFocus: Boolean = true) {
         screensaverVisible = false
         AerialSettings.relock()
@@ -668,4 +958,3 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (AppCatalog.layout === layoutOps) AppCatalog.layout = null
     }
 }
-

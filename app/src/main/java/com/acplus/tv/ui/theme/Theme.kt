@@ -18,6 +18,7 @@ fun canvasDensity(metrics: android.util.DisplayMetrics): Float =
     minOf(metrics.widthPixels, metrics.heightPixels * 16 / 9) / 960f
 
 object Palette {
+    val Background = Color(0xFF000000)
     val Label = Color(0xFFFFFFFF)
     val SecondaryLabel = Color(0x99EBEBF5)
     val TertiaryLabel = Color(0x4DEBEBF5)

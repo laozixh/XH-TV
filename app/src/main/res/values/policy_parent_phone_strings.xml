@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="policy_phone_back">Back</string>
+    <string name="policy_phone_refresh">Refresh</string>
+    <string name="policy_phone_rail_hint">Tap a row to show its details on the right</string>
+    <string name="policy_phone_remote_locked">Turn on child mode first</string>
+    <string name="policy_phone_child_off_body">When child mode is on, your child can only use protected apps, and you can scan the code to manage this device from your phone.</string>
+    <string name="policy_phone_enable_child">Turn on child mode</string>
+    <string name="policy_phone_parent_qr_desc">Parent center QR code</string>
+    <string name="policy_phone_child_qr_caption">Scan with your phone camera to open the parent center</string>
+    <string name="policy_phone_web_hint">Works on the same Wi-Fi. The code updates automatically when the address changes.</string>
+    <string name="policy_phone_web_action_network">Check that the phone and this device are on the same Wi-Fi</string>
+    <string name="policy_phone_web_action_proxy">Check the parent center proxy settings</string>
+    <string name="policy_phone_web_action_restart">Close and reopen the parent center</string>
+    <string name="policy_phone_remote_prereq_title">Child mode is off</string>
+    <string name="policy_phone_remote_prereq_body">Turn on child mode first, then bind this device and manage it from your phone.</string>
+    <string name="policy_phone_bind_intro">Once bound, screen time, apps and rules for this device are managed from the “Parent app” mini program on your phone.</string>
+    <string name="policy_phone_bind_start">Start binding</string>
+    <string name="policy_phone_mini_qr_desc">Mini program code</string>
+    <string name="policy_phone_bind_device">Bind this device</string>
+    <string name="policy_phone_device_qr_desc">Device binding code</string>
+    <string name="policy_phone_bind_note">Keep the app open while binding; the pair code is valid only this time.</string>
+    <string name="policy_phone_wait_config_body">Bound on the phone; waiting for the cloud configuration. The app retries automatically.</string>
+    <string name="policy_phone_bound_qr_caption">Scan with the mini program to manage this device anytime</string>
+    <string name="policy_phone_garden_title">Parent app</string>
+    <string name="policy_phone_garden_desc">The child\'s check-in app. It downloads automatically after binding; tap Install when it is ready.</string>
+    <string name="policy_phone_garden_checking">Checking the latest version…</string>
+    <string name="policy_phone_garden_downloading">Downloading %1$d%%</string>
+    <string name="policy_phone_garden_downloaded">Downloaded %1$s; ready to install</string>
+    <string name="policy_phone_garden_installed">Installed %1$s</string>
+    <string name="policy_phone_garden_failed">Download failed. Please try again.</string>
+    <string name="policy_phone_garden_not_published">Parent app is not published for this environment yet.</string>
+    <string name="policy_phone_garden_invalid">The version information is incomplete. Please try again later.</string>
+    <string name="policy_phone_garden_verify">The downloaded package failed verification. Please try again.</string>
+    <string name="policy_phone_garden_storage">The phone\'s storage is unavailable. Please try again.</string>
+    <string name="policy_phone_garden_install">Install</string>
+    <string name="policy_phone_garden_retry">Retry</string>
+    <string name="policy_phone_garden_need_permission">Allow this app to install apps before installing Parent app.</string>
+    <string name="policy_phone_garden_open_settings">Open settings</string>
+    <string name="policy_phone_wait_apply_body">Changes saved on the phone take effect after this device syncs.</string>
+    <string name="policy_phone_managed_hint">The device binding code is no longer valid; edit playlists, rules and quotas in the mini program.</string>
+    <string name="policy_phone_pause_limit">Pause time limit</string>
+    <string name="policy_phone_disable_title">Turn off child mode?</string>
+    <string name="policy_phone_disable_body">Your child will be able to use this device without limits. You can turn it back on from the parent center.</string>
+    <string name="policy_phone_cancel">Cancel</string>
+    <string name="policy_phone_disable_confirm">Turn off</string>
+</resources>

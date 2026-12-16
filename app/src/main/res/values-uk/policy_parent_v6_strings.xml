@@ -1,0 +1,146 @@
+<resources>
+    <string name="policy_v6_remote_manage">Віддалене керування</string>
+    <string name="policy_v6_remote_unbound">Комерційна послуга · Активація на телефоні</string>
+    <string name="policy_v6_remote_pending">Очікування налаштування з телефона</string>
+    <string name="policy_v6_remote_done">Керування з телефона</string>
+    <string name="policy_v6_pin_local_only">Лише цей телевізор</string>
+    <string name="policy_v6_pin_migrating">Синхронізація; можна повторити</string>
+    <string name="policy_v6_password_pending">Пароль адміністратора пристрою не синхронізовано</string>
+    <string name="policy_v6_remote_need_pin">Введіть пароль адміністратора пристрою, щоб почати дистанційне керування.</string>
+
+    <string name="policy_v6_status_off">Вимкнено</string>
+    <string name="policy_v6_status_local">Діють локальні правила</string>
+    <string name="policy_v6_status_readonly">Прив’язано · Лише читання</string>
+    <string name="policy_v6_status_pending">Прив’язано · Синхронізація</string>
+    <string name="policy_v6_status_wait_config">Прив’язано · Очікування конфігурації</string>
+    <string name="policy_v6_status_rule">Прив’язано · Режим правил</string>
+    <string name="policy_v6_status_redeem">Прив’язано · Режим обміну</string>
+
+    <string name="policy_v6_off_title">Дитячий режим вимкнено</string>
+    <string name="policy_v6_off_body">Натисніть OK, щоб увімкнути. Налаштуйте локальні правила або прив’яжіть телефон. Локальні запитання типово озвучуються через Bing, текст надсилається до Bing.</string>
+    <string name="policy_v6_speech_consent_title">Увімкнути дитячий режим</string>
+    <string name="policy_v6_speech_consent_positioning">Дитячий режим — це не жорсткий контроль, а допомога дитині в опануванні управління часом. Поговоріть із дитиною заздалегідь і разом домовтеся про правила, перш ніж увімкнути його.</string>
+    <string name="policy_v6_speech_consent_data">Локальні запитання типово озвучуються через Bing; текст запитання, варіантів, відповіді та рішення надсилається на сервери Microsoft Bing.</string>
+    <string name="policy_v6_speech_consent_stability">Озвучення Bing використовує неофіційний інтерфейс і може будь-коли перестати працювати або бути обмеженим за частотою; збій озвучення не заважає відповідати.</string>
+    <string name="policy_v6_speech_consent_personal">Не додавайте до запитань імена, школи, телефони та інші особисті дані.</string>
+    <string name="policy_v6_speech_consent_hint">Сторінки вікторини типово читаються вголос. Дитина може натиснути «Стоп», щоб вимкнути автоматичне читання наступних сторінок, і будь-коли натиснути «Прочитати», щоб прослухати сторінку ще раз. Джерело голосу змінюється в батьківському центрі.</string>
+    <string name="policy_v6_speech_consent_toggle">Автоматично озвучувати запитання</string>
+    <string name="policy_v6_speech_consent_cancel">Скасувати</string>
+    <string name="policy_v6_speech_consent_continue">Зрозуміло, продовжити</string>
+
+    <string name="policy_v6_local_title">Локальні правила</string>
+    <string name="policy_v6_local_note">Після прив’язки дистанційного керування правила на телевізорі стають лише для читання. Дистанційне керування — комерційна послуга; активуйте її в Батьківський застосунок на телефоні.</string>
+    <string name="policy_v6_edit_hint">Вліво/вправо — змінити; OK/Назад — готово</string>
+    <string name="policy_v6_nav_hint">Вгору/вниз — вибір, OK — змінити, вліво — назад</string>
+    <string name="policy_v6_rail_hint">Вгору/вниз — вибір · OK — підтвердити · → — відкрити</string>
+    <string name="policy_v6_rail_hint_touch">Торкніться рядка, щоб перемкнути або відкрити</string>
+    <string name="policy_v6_save_failed">Не вдалося зберегти. Повторіть.</string>
+    <string name="policy_v6_readonly_hint">Лише читання. Змінюйте правила на телефоні.</string>
+
+    <string name="policy_v6_migrate_title">Підготовка дистанційного керування…</string>
+    <string name="policy_v6_migrate_body">Правила налаштовуються на телефоні; правила на телевізорі стануть лише для читання.</string>
+    <string name="policy_v6_migrate_retry">Повторити</string>
+    <string name="policy_v6_migrate_step_bind">Прив’язано</string>
+    <string name="policy_v6_migrate_step_upload">Синхронізація стану</string>
+    <string name="policy_v6_migrate_step_done">Готово</string>
+    <string name="policy_v6_migrate_failed">Не вдалося синхронізувати. Перевірте мережу й повторіть.</string>
+    <string name="policy_v6_migrate_need_pin">Введіть пароль адміністратора пристрою, щоб продовжити.</string>
+    <string name="policy_v6_migrate_no_rules">Немає доступних локальних правил.</string>
+
+    <string name="policy_v6_wait_config">Прив’язано, очікування хмарної конфігурації</string>
+    <string name="policy_v6_wait_config_body">Телевізор досі захищений поточними правилами. Повторіть, коли з’явиться мережа.</string>
+    <string name="policy_v6_retry">Повторити</string>
+    <string name="policy_v6_retry_failed">Конфігурація з хмари недоступна. Перевірте мережу й повторіть.</string>
+
+    <string name="policy_v6_summary_title">Дистанційне керування</string>
+    <string name="policy_v6_service">Сервіс</string>
+    <string name="policy_v6_service_value">XH-TV · Батьківський застосунок</string>
+    <string name="policy_v6_summary_managed">Прив’язано · Керування з телефона</string>
+    <string name="policy_v6_mode">Режим захисту</string>
+    <string name="policy_v6_mode_rule">Режим правил</string>
+    <string name="policy_v6_mode_redeem">Режим обміну</string>
+    <string name="policy_v6_today_usage">Сьогодні</string>
+    <string name="policy_v6_rule_time">Години правил</string>
+    <string name="policy_v6_apps">Розважальні застосунки</string>
+    <string name="policy_v6_apps_all">Усі застосунки</string>
+    <string name="policy_v6_apps_count">Вибрано застосунків: %1$d</string>
+    <string name="policy_v6_last_sync">Остання синхронізація</string>
+    <string name="policy_v6_offline">Не в мережі · остання синхронізація %1$s</string>
+    <string name="policy_v6_wait_apply">Очікування телевізора</string>
+    <string name="policy_v6_wait_apply_body">Налаштування телефона змінено. Телевізор застосує їх після підключення до мережі; поки діють попередні налаштування.</string>
+    <string name="policy_v6_redeem_none">Немає активного обміну</string>
+    <string name="policy_v6_redeem_active">В обміні залишилось %1$d хв</string>
+    <string name="policy_v6_today_redeemed">Обміняно сьогодні</string>
+    <string name="policy_v6_rule_template_saved">Шаблон правил збережено; зараз не виконується</string>
+    <string name="policy_v6_phone_only">Змінюйте правила й обмін у Батьківський застосунок на телефоні.</string>
+
+    <string name="policy_v6_activation_section">Облік часу</string>
+    <string name="policy_v6_activation">Режим</string>
+    <string name="policy_v6_activation_manual">Ручний</string>
+    <string name="policy_v6_activation_manual_hint">Розблокування квізом або разовим запуском від батьків; тривалість сеансу задає батько.</string>
+    <string name="policy_v6_quiz_challenge">Показувати вхід у тести</string>
+    <string name="policy_v6_quiz_hint">Якщо ввімкнено, значок тестів показується першим на екрані блокування. Вимкнення не заважає входити в тести із застосунків розваг.</string>
+    <string name="policy_v6_quiz_setup">Банк запитань</string>
+    <string name="policy_v6_quiz_setup_sub">Відкрийте батьківський центр із телефона</string>
+    <string name="policy_v6_quiz_setup_status">Скануйте</string>
+    <string name="policy_v6_quiz_setup_summary">Відскануйте код нижче в браузері телефона, щоб відкрити батьківський центр.</string>
+    <string name="policy_v6_quiz_web_title">Батьківський центр</string>
+    <string name="policy_v6_quiz_web_same_wifi">Підключіть телефон до тієї самої мережі Wi-Fi, що й телевізор, потім відскануйте код браузером.</string>
+    <string name="policy_v6_quiz_web_purpose">Налаштування банку запитань і завантаження застосунку для батьків · поки лише Android</string>
+    <string name="policy_v6_quiz_web_unlock">Веб-сторінка може тимчасово розблокувати телевізор, поки він заблокований.</string>
+    <string name="policy_v29_qr_pane_title">Батьківський центр</string>
+    <string name="policy_v29_qr_pane_status">Налаштування з телефона</string>
+    <string name="policy_v29_qr_pane_summary">Скануйте код браузером, щоб відкрити батьківський центр на телефоні</string>
+    <string name="policy_v29_qr_pane_download_hint">Android-застосунок для телефона можна завантажити в налаштуваннях системи</string>
+    <string name="policy_v6_study_apps">Навчальні застосунки</string>
+    <string name="policy_v6_study_none">Немає</string>
+    <string name="policy_v6_study_hint">Навчальні застосунки не обліковуються і відкриваються лише в режимі навчання.</string>
+    <string name="policy_v6_apps_shared_hint">Розважальні й навчальні застосунки задаються один раз для дитячого режиму.</string>
+    <string name="policy_v6_study_saved">Навчальні застосунки збережено</string>
+    <string name="policy_v6_apps_in_study">Цей застосунок уже навчальний. Спершу приберіть його з навчальних.</string>
+
+    <string name="policy_v6_source_section">Інші входи</string>
+    <string name="policy_v6_source_entries">Показувати джерела сигналу</string>
+    <string name="policy_v6_source_entries_on">Показуються в дитячому режимі</string>
+    <string name="policy_v6_source_entries_off">Приховані в дитячому режимі</string>
+    <string name="policy_v6_source_entries_hint">Керуються лише входи Aerial; власна кнопка «Джерело» на телевізорі або CEC усе ще можуть перемикати входи.</string>
+    <string name="policy_v6_source_entries_saved">Налаштування джерел збережено</string>
+
+    <string name="policy_v6_switch_off_confirm">Натисніть OK ще раз, щоб вимкнути</string>
+    <string name="policy_v6_switch_off_migrating">Синхронізацію не завершено. Увімкніть знову, щоб продовжити.</string>
+    <string name="policy_v6_remove_confirm">Натисніть OK ще раз, щоб видалити інтервал</string>
+    <string name="policy_v6_bind_note">Після прив’язки правила на телевізорі й вхід до пароля адміністратора доступні лише для читання; локальний режим недоступний, поки пристрій прив’язано. Після відв’язки дитячий режим вимикається; локальні правила зберігаються, увімкніть його знову вручну. Активація — у Батьківський застосунок.</string>
+    <string name="policy_v6_bind_provider">Комерційна послуга · XH-TV · Батьківський застосунок на телефоні</string>
+    <string name="policy_v6_upload_done">Збережено.</string>
+
+    <string name="policy_v6_consent_title">Увімкнути дистанційне керування?</string>
+    <string name="policy_v6_consent_subtitle">Локальний режим повністю функціональний і безкоштовний назавжди; дистанційне керування — необов’язковий хмарний сервіс.</string>
+    <string name="policy_v6_consent_body">Дистанційне керування потребує хмарних серверів і тривалої підтримки дистанційної системи, тому надається як комерційна послуга. Відкрийте його в Батьківський застосунок; якщо не відкривати, усі функції локального режиму залишаються доступними.</string>
+    <string name="policy_v6_consent_agree">Відкрити на телефоні й прив’язати</string>
+    <string name="policy_v6_consent_cancel">Залишитися в локальному режимі</string>
+    <string name="policy_v6_consent_provider">Надає XH-TV · Батьківський застосунок на телефоні</string>
+    <string name="policy_v6_consent_local_title">Локальний режим</string>
+    <string name="policy_v6_consent_local_badge">Відкритий код · Поточний</string>
+    <string name="policy_v6_consent_local_body">Працює без інтернету: правила, розблокування та завдання виконуються на телевізорі.</string>
+    <string name="policy_v6_consent_remote_title">Дистанційне керування</string>
+    <string name="policy_v6_consent_remote_badge">Необов’язково · Хмарний сервіс</string>
+    <string name="policy_v6_consent_remote_body">· Налаштовуйте правила та змінюйте пароль з телефона\n· Переглядайте час використання та записи завдань\n· Використовуйте хмарний банк запитань</string>
+    <string name="policy_v6_consent_point_bind">Після прив’язки: дитячий режим налаштовується з телефона, налаштування телевізора стають доступними лише для читання; локальні правила зберігаються.</string>
+    <string name="policy_v6_consent_point_password">Після прив’язки пароль адміністратора пристрою можна задати або змінити в Батьківський застосунок; новий пароль надсилається на телевізор. Телевізор не завантажує локальний пароль.</string>
+    <string name="policy_v6_consent_point_unbind">Після відв’язки: дитячий режим вимикається автоматично (телевізор тимчасово без обмежень); локальні правила зберігаються, їх можна знову ввімкнути.</string>
+    <string name="policy_v6_consent_privacy">Після прив’язки номер пристрою, модель і версія ОС, версія застосунку, список запускуваних застосунків і значки, час використання та записи завдань синхронізуються з хмарою для керування й обліку з телефона; локальні правила залишаються на телевізорі й не завантажуються. Докладніше — у Політиці конфіденційності.</string>
+    <string name="policy_v6_consent_checkbox">Я прочитав(ла) наведене повідомлення, приймаю Угоду користувача та Політику конфіденційності й підтверджую право керувати цим телевізором.</string>
+    <string name="policy_v6_consent_legal_open">Відкрити Угоду користувача та Політику конфіденційності</string>
+    <string name="policy_v6_legal_title">Угода користувача та Політика конфіденційності</string>
+    <string name="policy_v6_legal_version">v1.2 · 2026-11-28</string>
+    <string name="policy_v6_legal_note">Повний текст — китайською мовою. Переклади, якщо вони є, подано лише для довідки; переважну силу має китайська версія.</string>
+    <string name="policy_v6_legal_scroll_hint">Вгору/вниз — прокрутка · Назад — закрити</string>
+    <string name="policy_v6_legal_load_failed">Не вдалося завантажити угоду. Поверніться й спробуйте ще раз.</string>
+    <string name="policy_v6_consent_need_check">Спершу прийміть умови</string>
+
+    <string name="policy_v6_auto_update">Автооновлення</string>
+    <string name="policy_v6_auto_consent_title">Увімкнути дитячий режим і автооновлення?</string>
+    <string name="policy_v6_auto_consent_body">Під час увімкнення дитячого режиму також вмикається «Автооновлення», щоб телевізор вчасно отримував нові версії та виправлення. Нові версії завантажуються й встановлюються автоматично, коли телевізор не використовується, не заважаючи перегляду. За потреби автооновлення можна будь-коли вимкнути в батьківському центрі.</string>
+    <string name="policy_v6_auto_consent_confirm">Увімкнути обидва</string>
+    <string name="policy_v6_auto_consent_cancel">Скасувати</string>
+</resources>

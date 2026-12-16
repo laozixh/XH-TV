@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -83,6 +84,15 @@ import com.acplus.tv.ui.theme.Type
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+/**
+ * True on the child's own surfaces (the lock desktop and the enforced session desktop). The tile
+ * menu then leaves out the parent-only rows — "Hide from Home", "Open on boot", "App info" and
+ * "Uninstall": the policy and the callbacks keep the actions, the child is simply not offered
+ * them. Both surfaces read this one flag, so every app shows the same menu whether the child is
+ * at the lock desktop or inside a timed session.
+ */
+val LocalChildMenu = compositionLocalOf { false }
 
 @Composable
 fun <T : Any> rememberLatest(value: T?): T? {
@@ -245,21 +255,26 @@ fun AppMenu(
                                 }
                                 MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_unpin_source), { onUnpin(shownApp.key) })
                             } else {
-                                MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_hide), { onHide(shownApp.key) })
+                                // The child's surfaces do not offer the parent's Hide row.
+                                if (!LocalChildMenu.current) {
+                                    MenuRow(Glyph.EyeSlash, stringResource(R.string.menu_hide), { onHide(shownApp.key) })
+                                }
                                 if (customIcon) {
                                     MenuRow(Glyph.Photo, stringResource(R.string.menu_reset_icon), { onResetIcon(shownApp.key) })
                                 }
                                 // Synthetic built-in tiles have no real package: App Info would open
                                 // system settings for a package that does not exist.
                                 val isSynthetic = shownApp.key == WEATHER_TILE_KEY || shownApp.key == STORE_TILE_KEY
-                                if (shownApp.key == STORE_TILE_KEY || shownApp.packageName in com.acplus.tv.store.QuickStore.storePackages) {
+                                if (!LocalChildMenu.current && (shownApp.key == STORE_TILE_KEY || shownApp.packageName in com.acplus.tv.store.QuickStore.storePackages)) {
                                     MenuRow(Glyph.Shield, stringResource(R.string.menu_grant_install), { onGrantInstall(shownApp.key) })
                                 }
-                                if (shownApp.shortcut == null && !isSynthetic) MenuRow(Glyph.Info, stringResource(R.string.menu_info), { onInfo(shownApp.key) })
+                                // App info and uninstall stay out of the child's menu on every
+                                // child surface.
+                                if (!LocalChildMenu.current && shownApp.shortcut == null && !isSynthetic) MenuRow(Glyph.Info, stringResource(R.string.menu_info), { onInfo(shownApp.key) })
                             }
                             // Synthetic built-in tiles must never become the boot target: there is no
                             // activity to launch when the TV turns on.
-                            if (shownApp.key != WEATHER_TILE_KEY && shownApp.key != STORE_TILE_KEY) {
+                            if (!LocalChildMenu.current && shownApp.key != WEATHER_TILE_KEY && shownApp.key != STORE_TILE_KEY) {
                                 val boots = shownApp.source?.let { it.id == AerialSettings.bootSource } ?: (shownApp.key == AerialSettings.bootApp)
                                 MenuRow(
                                     if (boots) Glyph.Check else Glyph.Power,
@@ -267,7 +282,7 @@ fun AppMenu(
                                     { onBootTarget(shownApp.key) },
                                 )
                             }
-                            if (shownApp.removable) {
+                            if (!LocalChildMenu.current && shownApp.removable) {
                                 MenuRow(Glyph.Trash, stringResource(R.string.menu_uninstall), { onUninstall(shownApp.key) }, destructive = true)
                             }
                         }

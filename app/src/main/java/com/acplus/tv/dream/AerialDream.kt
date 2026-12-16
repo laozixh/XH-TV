@@ -148,6 +148,9 @@ class AerialDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 
         private var running: AerialDream? = null
 
+        /** Aerial's dream is on screen: Kids mode does not count it as watching. */
+        val showing: Boolean get() = running != null
+
         fun endForHome(): Boolean {
             val dream = running ?: return false
             DiagLog.i("dream ended by Home")

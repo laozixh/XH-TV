@@ -1,0 +1,146 @@
+<resources>
+    <string name="policy_v6_remote_manage">Қашықтан басқару</string>
+    <string name="policy_v6_remote_unbound">Коммерциялық қызмет · Телефонда іске қосу</string>
+    <string name="policy_v6_remote_pending">Телефондағы конфигурацияны күту</string>
+    <string name="policy_v6_remote_done">Телефоннан басқару</string>
+    <string name="policy_v6_pin_local_only">Тек осы теледидар</string>
+    <string name="policy_v6_pin_migrating">Синхрондалуда; қайталауға болады</string>
+    <string name="policy_v6_password_pending">Құрылғы әкімшісінің құпиясөзі синхрондалмаған</string>
+    <string name="policy_v6_remote_need_pin">Қашықтан басқаруды бастау үшін құрылғы әкімшісінің құпиясөзін енгізіңіз.</string>
+
+    <string name="policy_v6_status_off">Өшірулі</string>
+    <string name="policy_v6_status_local">Жергілікті ережелер белсенді</string>
+    <string name="policy_v6_status_readonly">Байланысты · Тек оқу</string>
+    <string name="policy_v6_status_pending">Байланысты · Синхрондалуда</string>
+    <string name="policy_v6_status_wait_config">Байланысты · Конфигурацияны күту</string>
+    <string name="policy_v6_status_rule">Байланысты · Ереже режимі</string>
+    <string name="policy_v6_status_redeem">Байланысты · Айырбас режимі</string>
+
+    <string name="policy_v6_off_title">Балалар режимі өшірулі</string>
+    <string name="policy_v6_off_body">Қосу үшін OK басыңыз. Жергілікті ережелерді орнатыңыз немесе телефонды байланыстырыңыз. Жергілікті сұрақтар әдепкіде Bing арқылы дауысталады, мәтін Bing-ке жіберіледі.</string>
+    <string name="policy_v6_speech_consent_title">Балалар режимін қосу</string>
+    <string name="policy_v6_speech_consent_positioning">Балалар режимі қатаң бақылау емес, балаға уақытты басқаруды үйренуге көмектеседі. Қоспас бұрын балаңызбен алдын ала сөйлесіп, ережелерді бірге келісіңіз.</string>
+    <string name="policy_v6_speech_consent_data">Жергілікті сұрақтар әдепкіде Bing арқылы дауысталады; сұрақ, нұсқалар, жауап және шешу мәтіні Microsoft Bing серверлеріне жіберіледі.</string>
+    <string name="policy_v6_speech_consent_stability">Bing дауысы ресми емес интерфейсті пайдаланады, кез келген уақытта істемей қалуы немесе жиілік шектеуіне түсуі мүмкін; дауыс қатесі жауап беруге кедергі келтірмейді.</string>
+    <string name="policy_v6_speech_consent_personal">Сұрақ мазмұнына аты-жөні, мектеп, телефон және басқа жеке деректерді қоспаңыз.</string>
+    <string name="policy_v6_speech_consent_hint">Викторина беттері әдепкіде дауыстап оқылады. Бала «Тоқтату» түймесін басып, келесі беттерді автоматты оқуды өшіре алады, кейін қалаған кезде «Оқу» түймесін басып бетті қайта тыңдай алады. Дауыс көзін ата-ана орталығында ауыстыруға болады.</string>
+    <string name="policy_v6_speech_consent_toggle">Сұрақтарды автоматты дауыстап оқу</string>
+    <string name="policy_v6_speech_consent_cancel">Болдырмау</string>
+    <string name="policy_v6_speech_consent_continue">Түсіндім, жалғастыру</string>
+
+    <string name="policy_v6_local_title">Жергілікті ережелер</string>
+    <string name="policy_v6_local_note">Қашықтан басқаруды байланыстырғаннан кейін теледидардағы ережелер тек оқуға болады. Қашықтан басқару — коммерциялық қызмет; оны телефондағы Ата-ана қосымшасы ішінде іске қосыңыз.</string>
+    <string name="policy_v6_edit_hint">Сол/оң — өзгерту; OK/Артқа — дайын</string>
+    <string name="policy_v6_nav_hint">Жоғары/төмен — таңдау, OK — өзгерту, солға — артқа</string>
+    <string name="policy_v6_rail_hint">Жоғары/төмен — таңдау · OK — растау · → — ашу</string>
+    <string name="policy_v6_rail_hint_touch">Ауыстыру немесе ашу үшін жолды түртіңіз</string>
+    <string name="policy_v6_save_failed">Сақталмады. Қайталаңыз.</string>
+    <string name="policy_v6_readonly_hint">Тек оқу. Ережелерді телефоннан өзгертіңіз.</string>
+
+    <string name="policy_v6_migrate_title">Қашықтан басқаруға дайындалуда…</string>
+    <string name="policy_v6_migrate_body">Ережелер телефонда конфигурацияланады; теледидардағы ережелер тек оқуға болады.</string>
+    <string name="policy_v6_migrate_retry">Қайталау</string>
+    <string name="policy_v6_migrate_step_bind">Байланыстырылды</string>
+    <string name="policy_v6_migrate_step_upload">Күй синхрондалуда</string>
+    <string name="policy_v6_migrate_step_done">Дайын</string>
+    <string name="policy_v6_migrate_failed">Синхрондау сәтсіз. Желіні тексеріп, қайталаңыз.</string>
+    <string name="policy_v6_migrate_need_pin">Жалғастыру үшін әкімші құпиясөзін енгізіңіз.</string>
+    <string name="policy_v6_migrate_no_rules">Қолжетімді жергілікті ереже жоқ.</string>
+
+    <string name="policy_v6_wait_config">Байланысты, бұлт конфигурациясын күту</string>
+    <string name="policy_v6_wait_config_body">Теледидар ағымдағы ережелермен қорғалуда. Желі қалпына келгенде қайталаңыз.</string>
+    <string name="policy_v6_retry">Қайталау</string>
+    <string name="policy_v6_retry_failed">Бұлт конфигурациясы әлі алынбады. Желіні тексеріп, қайталаңыз.</string>
+
+    <string name="policy_v6_summary_title">Қашықтан басқару</string>
+    <string name="policy_v6_service">Қызмет</string>
+    <string name="policy_v6_service_value">XH-TV · Ата-ана қосымшасы</string>
+    <string name="policy_v6_summary_managed">Байланысты · Телефоннан басқару</string>
+    <string name="policy_v6_mode">Қорғау режимі</string>
+    <string name="policy_v6_mode_rule">Ереже режимі</string>
+    <string name="policy_v6_mode_redeem">Айырбас режимі</string>
+    <string name="policy_v6_today_usage">Бүгін</string>
+    <string name="policy_v6_rule_time">Ереже уақыты</string>
+    <string name="policy_v6_apps">Ойын-сауық қолданбалары</string>
+    <string name="policy_v6_apps_all">Барлық қолданбалар</string>
+    <string name="policy_v6_apps_count">%1$d қолданба таңдалды</string>
+    <string name="policy_v6_last_sync">Соңғы синхрондау</string>
+    <string name="policy_v6_offline">Желіде емес · соңғы синхрондау %1$s</string>
+    <string name="policy_v6_wait_apply">Теледидарды күту</string>
+    <string name="policy_v6_wait_apply_body">Телефон параметрлері өзгерді. Теледидар желіге қосылғанда қолданады; әзірге алдыңғы параметрлер қолданылады.</string>
+    <string name="policy_v6_redeem_none">Белсенді айырбас жоқ</string>
+    <string name="policy_v6_redeem_active">Айырбаста %1$d мин қалды</string>
+    <string name="policy_v6_today_redeemed">Бүгін айырбасталды</string>
+    <string name="policy_v6_rule_template_saved">Ереже үлгісі сақталды; қазір орындалмайды</string>
+    <string name="policy_v6_phone_only">Ережелер мен айырбасты телефондағы Ата-ана қосымшасы ішінде өзгертіңіз.</string>
+
+    <string name="policy_v6_activation_section">Уақыт есебі</string>
+    <string name="policy_v6_activation">Режим</string>
+    <string name="policy_v6_activation_manual">Қолмен</string>
+    <string name="policy_v6_activation_manual_hint">Квизбен немесе ата-ананың бір реттік іске қосуымен ашу; әр сеанстың ұзақтығын ата-ана белгілейді.</string>
+    <string name="policy_v6_quiz_challenge">Құлып экранында тест кірісін көрсету</string>
+    <string name="policy_v6_quiz_hint">Қосулы болса, тест белгішесі құлып экранында бірінші көрсетіледі. Өшіру ойын-сауық қолданбаларынан тестке кіруге әсер етпейді.</string>
+    <string name="policy_v6_quiz_setup">Сұрақтар банкі</string>
+    <string name="policy_v6_quiz_setup_sub">Ата-ана орталығын телефоннан ашыңыз</string>
+    <string name="policy_v6_quiz_setup_status">Сканерлеңіз</string>
+    <string name="policy_v6_quiz_setup_summary">Ата-ана орталығын ашу үшін төмендегі кодты телефон браузерімен сканерлеңіз.</string>
+    <string name="policy_v6_quiz_web_title">Ата-ана орталығы</string>
+    <string name="policy_v6_quiz_web_same_wifi">Телефонды теледидармен бір Wi-Fi желісіне қосып, кодты браузермен сканерлеңіз.</string>
+    <string name="policy_v6_quiz_web_purpose">Сұрақтар банкін баптау және ата-ана қосымшасын жүктеу · әзірге тек Android</string>
+    <string name="policy_v6_quiz_web_unlock">Веб-бет теледидар құлыптаулы кезде оны уақытша аша алады.</string>
+    <string name="policy_v29_qr_pane_title">Ата-ана орталығы</string>
+    <string name="policy_v29_qr_pane_status">Телефоннан баптау</string>
+    <string name="policy_v29_qr_pane_summary">Ата-ана орталығын телефонда ашу үшін кодты браузермен сканерлеңіз</string>
+    <string name="policy_v29_qr_pane_download_hint">Android телефон қолданбасын жүйе параметрлерінен жүктеп алуға болады</string>
+    <string name="policy_v6_study_apps">Оқу қолданбалары</string>
+    <string name="policy_v6_study_none">Жоқ</string>
+    <string name="policy_v6_study_hint">Оқу қолданбалары есепке алынбайды және тек оқу режимінде ашылады.</string>
+    <string name="policy_v6_apps_shared_hint">Ойын-сауық және оқу қолданбалары балалар режимі үшін бір рет орнатылады.</string>
+    <string name="policy_v6_study_saved">Оқу қолданбалары сақталды</string>
+    <string name="policy_v6_apps_in_study">Бұл қолданба оқу тізімінде. Алдымен оны оқу қолданбаларынан алып тастаңыз.</string>
+
+    <string name="policy_v6_source_section">Басқа кірістер</string>
+    <string name="policy_v6_source_entries">Сигнал көздерін көрсету</string>
+    <string name="policy_v6_source_entries_on">Балалар режимінде көрсетіледі</string>
+    <string name="policy_v6_source_entries_off">Балалар режимінде жасырылады</string>
+    <string name="policy_v6_source_entries_hint">Тек Aerial ішіндегі кіру жолдары басқарылады; теледидардың меншікті «Көз» түймесі немесе CEC кірістерді әлі де ауыстыруы мүмкін.</string>
+    <string name="policy_v6_source_entries_saved">Сигнал көздерінің параметрі сақталды</string>
+
+    <string name="policy_v6_switch_off_confirm">Өшіру үшін OK қайта басыңыз</string>
+    <string name="policy_v6_switch_off_migrating">Синхрондау аяқталмады. Жалғастыру үшін қайта қосыңыз.</string>
+    <string name="policy_v6_remove_confirm">Аралықты жою үшін OK қайта басыңыз</string>
+    <string name="policy_v6_bind_note">Байланыстырғаннан кейін теледидардағы ережелер мен әкімші құпиясөзіне кіру тек оқуға болады; байланған кезде жергілікті режим қолжетімсіз. Байланыстырудан шыққаннан кейін балалар режимі өшеді; жергілікті ережелер сақталады, оны қолмен қайта қосыңыз. Іске қосу — Ата-ана қосымшасы ішінде.</string>
+    <string name="policy_v6_bind_provider">Коммерциялық қызмет · XH-TV · Телефондағы Ата-ана қосымшасы</string>
+    <string name="policy_v6_upload_done">Сақталды.</string>
+
+    <string name="policy_v6_consent_title">Қашықтан басқаруды қосу керек пе?</string>
+    <string name="policy_v6_consent_subtitle">Жергілікті режим толық функционалды және мәңгі тегін; қашықтан басқару — міндетті емес бұлттық қызмет.</string>
+    <string name="policy_v6_consent_body">Қашықтан басқаруға бұлттық серверлер мен қашықтан жүйені ұзақ уақыт қолдау қажет, сондықтан ол коммерциялық қызмет ретінде ұсынылады. Оны Ата-ана қосымшасы ішінде ашыңыз; ашпасаңыз, жергілікті режимнің барлық мүмкіндіктері өзгеріссіз қалады.</string>
+    <string name="policy_v6_consent_agree">Телефонда ашу және байланыстыру</string>
+    <string name="policy_v6_consent_cancel">Жергілікті режимде қалу</string>
+    <string name="policy_v6_consent_provider">XH-TV ұсынады · Телефондағы Ата-ана қосымшасы</string>
+    <string name="policy_v6_consent_local_title">Жергілікті режим</string>
+    <string name="policy_v6_consent_local_badge">Ашық код · Ағымдағы</string>
+    <string name="policy_v6_consent_local_body">Интернетсіз де жұмыс істейді: ережелер, құлпын ашу және сұрақтар теледидарда орындалады.</string>
+    <string name="policy_v6_consent_remote_title">Қашықтан басқару</string>
+    <string name="policy_v6_consent_remote_badge">Міндетті емес · Бұлттық қызмет</string>
+    <string name="policy_v6_consent_remote_body">· Телефоннан ережелерді баптап, құрылғы құпиясөзін өзгертіңіз\n· Пайдалану уақыты мен сұрақ жауаптарын қараңыз\n· Бұлттық сұрақтар банкін пайдаланыңыз</string>
+    <string name="policy_v6_consent_point_bind">Байланыстырғаннан кейін: балалар режимі телефоннан бапталады, теледидар параметрлері тек оқуға болатын болады; жергілікті ережелер сақталады.</string>
+    <string name="policy_v6_consent_point_password">Байланыстырғаннан кейін әкімші құпиясөзін Ата-ана қосымшасы ішінде орнатуға немесе өзгертуге болады; жаңа құпиясөз теледидарға жіберіледі. Теледидар жергілікті құпиясөзді жүктемейді.</string>
+    <string name="policy_v6_consent_point_unbind">Байланыстырудан шыққаннан кейін: балалар режимі автоматты түрде өшеді (теледидар уақытша шектелмейді); жергілікті ережелер сақталады, оларды қайта қосуға болады.</string>
+    <string name="policy_v6_consent_privacy">Байланыстырғаннан кейін құрылғы нөмірі, модель мен ОЖ нұсқасы, қолданба нұсқасы, іске қосылатын қолданбалар тізімі мен белгішелері, пайдалану уақыты және сұрақ жауаптары телефоннан басқару мен есепке алу үшін бұлтқа синхрондалады; жергілікті ережелер теледидарда қалады және жүктелмейді. Толығырақ — Құпиялық саясатында.</string>
+    <string name="policy_v6_consent_checkbox">Жоғарыдағы хабарламаны оқыдым, Пайдаланушы келісімімен және Құпиялық саясатымен келісемін және осы теледидарды басқаруға құқығым бар екенін растаймын.</string>
+    <string name="policy_v6_consent_legal_open">Пайдаланушы келісімі мен Құпиялық саясатын ашу</string>
+    <string name="policy_v6_legal_title">Пайдаланушы келісімі мен Құпиялық саясаты</string>
+    <string name="policy_v6_legal_version">v1.2 · 2026-11-28</string>
+    <string name="policy_v6_legal_note">Толық мәтін қытай тілінде. Аудармалар (бар болса) тек анықтама үшін; қытай тіліндегі нұсқа басым.</string>
+    <string name="policy_v6_legal_scroll_hint">Жоғары/төмен — айналдыру · Артқа — жабу</string>
+    <string name="policy_v6_legal_load_failed">Келісімді жүктеу мүмкін болмады. Артқа оралып, қайталап көріңіз.</string>
+    <string name="policy_v6_consent_need_check">Алдымен шарттарды қабылдаңыз</string>
+
+    <string name="policy_v6_auto_update">Автоматты жаңарту</string>
+    <string name="policy_v6_auto_consent_title">Балалар режимін және автоматты жаңартуды қосу керек пе?</string>
+    <string name="policy_v6_auto_consent_body">Балалар режимін қосқанда «Автоматты жаңарту» да қосылады, сондықтан теледидар жаңа нұсқалар мен түзетулерді уақытында алады. Жаңа нұсқалар теледидар бос тұрғанда автоматты түрде жүктеліп, орнатылады, көруге кедергі жасамайды. Қажет болмаса, автоматты жаңартуды ата-ана орталығында кез келген уақытта өшіруге болады.</string>
+    <string name="policy_v6_auto_consent_confirm">Екеуін де қосу</string>
+    <string name="policy_v6_auto_consent_cancel">Болдырмау</string>
+</resources>

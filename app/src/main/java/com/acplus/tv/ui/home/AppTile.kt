@@ -27,6 +27,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,6 +86,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.acplus.tv.apps.AppEntry
 import com.acplus.tv.apps.TileArt
+import com.acplus.tv.ProductTraits
+import com.acplus.tv.ui.PhoneLayout
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,8 +154,20 @@ fun AppTile(
     rowStart: Boolean = false,
     showName: Boolean = true,
     nameOnPlate: Boolean = false,
+    /** PHONE-SEAM: draw the name under the icon whether or not the tile is focused. */
+    nameAlways: Boolean = false,
+    /** PHONE-SEAM: picked up by a finger drag; the icon zooms a little while it is held. */
+    lifted: Boolean = false,
+    /** PHONE-SEAM: the tile under a dragged icon, held there to fold the two into a folder. */
+    mergeTarget: Boolean = false,
+    /** PHONE-SEAM: finger drag-to-rearrange callbacks; only the phone home passes these. */
+    onDragStart: ((Rect?, grab: Offset) -> Unit)? = null,
+    onDrag: ((Offset) -> Unit)? = null,
+    onDragEnd: ((moved: Boolean) -> Unit)? = null,
+    onDragCancel: (() -> Unit)? = null,
 ) {
     val reduced = LocalReducedMotion.current
+    val isPhone = ProductTraits.isPhone
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
@@ -164,6 +180,21 @@ fun AppTile(
     var menuPressed by remember { mutableStateOf(false) }
     val click by rememberUpdatedState(onClick)
     val longPress by rememberUpdatedState(onLongPress)
+    val dragStart by rememberUpdatedState(onDragStart)
+    val dragMove by rememberUpdatedState(onDrag)
+    val dragEnd by rememberUpdatedState(onDragEnd)
+    val dragCancel by rememberUpdatedState(onDragCancel)
+    val dragEnabled = isPhone && onDragStart != null && onDrag != null && onDragEnd != null
+    var dragPicked by remember { mutableStateOf(false) }
+    val dragScale by animateFloatAsState(
+        targetValue = when {
+            mergeTarget -> 1.12f
+            lifted -> PhoneLayout.dragLiftScale
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f),
+        label = "tile-drag-scale",
+    )
 
     val leanY = remember { Animatable(0f) }
     val leanX = remember { Animatable(0f) }
@@ -257,6 +288,10 @@ fun AppTile(
                     alpha = opacity()
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                     zoom(scale)
+                    if (isPhone) {
+                        scaleX *= dragScale
+                        scaleY *= dragScale
+                    }
                     rotationY = leanY.value
                     rotationX = leanX.value
                     rotationZ = wobble?.value ?: 0f
@@ -266,6 +301,11 @@ fun AppTile(
                     shape = RoundedCornerShape(Corner)
                     clip = true
                 }
+                .then(
+                    if (isPhone && mergeTarget) {
+                        Modifier.border(3.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(percent = 24))
+                    } else Modifier,
+                )
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     if (it.isFocused && !focused) Sounds.focusMoved()
@@ -354,14 +394,58 @@ fun AppTile(
                             Sounds.select()
                             click(bounds)
                         },
-                        onLongPress = {
-                            pressed = false
-                            runCatching { focusRequester.requestFocus() }
-                            Sounds.select()
-                            longPress(bounds)
+                        onLongPress = if (dragEnabled) null else {
+                            {
+                                pressed = false
+                                runCatching { focusRequester.requestFocus() }
+                                Sounds.select()
+                                longPress(bounds)
+                            }
                         },
                     )
                 }
+                .then(
+                    if (dragEnabled) Modifier.pointerInput(enabled) {
+                        if (!enabled) return@pointerInput
+                        val slop = viewConfiguration.touchSlop
+                        var travel = Offset.Zero
+                        var travelling = false
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { grab ->
+                                dragPicked = true
+                                travel = Offset.Zero
+                                travelling = false
+                                pressed = false
+                                runCatching { focusRequester.requestFocus() }
+                                Sounds.select()
+                                dragStart?.invoke(bounds, grab)
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                if (travelling) {
+                                    dragMove?.invoke(dragAmount)
+                                } else {
+                                    travel += dragAmount
+                                    if (travel.getDistance() > slop) {
+                                        travelling = true
+                                        dragMove?.invoke(travel)
+                                    }
+                                }
+                            },
+                            onDragEnd = {
+                                pressed = false
+                                val moved = travelling
+                                travelling = false
+                                dragEnd?.invoke(moved)
+                            },
+                            onDragCancel = {
+                                pressed = false
+                                travelling = false
+                                dragCancel?.invoke()
+                            },
+                        )
+                    } else Modifier,
+                )
                 .focusProperties {
                     // First in the row: cancel LEFT, the mirror of
                     // rowEnd cancelling RIGHT. Without this, LEFT from
@@ -471,7 +555,7 @@ fun AppTile(
             }
         }
 
-        if (showName && DiagLayers.shows("names")) BasicText(
+        if ((showName || nameAlways) && DiagLayers.shows("names")) BasicText(
             text = app.label,
             style = Type.Headline.copy(
                 textAlign = TextAlign.Center,

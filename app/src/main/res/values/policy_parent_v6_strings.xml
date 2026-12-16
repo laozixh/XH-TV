@@ -1,0 +1,149 @@
+<resources>
+    <!-- V6 parent center: one child switch, one remote entry, no local/remote mode picker. -->
+    <string name="policy_v6_remote_manage">Remote management</string>
+    <string name="policy_v6_remote_unbound">Commercial service · Activate on phone</string>
+    <string name="policy_v6_remote_pending">Waiting for phone configuration</string>
+    <string name="policy_v6_remote_done">Managed on phone</string>
+    <string name="policy_v6_pin_local_only">This TV only</string>
+    <string name="policy_v6_pin_migrating">Syncing; retry available</string>
+    <string name="policy_v6_password_pending">Device admin password not synced</string>
+    <string name="policy_v6_remote_need_pin">Enter the device admin password to start remote management.</string>
+
+    <string name="policy_v6_status_off">Off</string>
+    <string name="policy_v6_status_local">Local rules active</string>
+    <string name="policy_v6_status_readonly">Bound · Read-only</string>
+    <string name="policy_v6_status_pending">Bound · Syncing</string>
+    <string name="policy_v6_status_wait_config">Bound · Waiting for config</string>
+    <string name="policy_v6_status_rule">Bound · Rule mode</string>
+    <string name="policy_v6_status_redeem">Bound · Redeem mode</string>
+
+    <string name="policy_v6_off_title">Child mode is off</string>
+    <string name="policy_v6_off_body">Press OK to turn on. Set local rules or bind a phone. Local quizzes use Bing speech by default and send quiz text to Bing.</string>
+    <string name="policy_v6_speech_consent_title">Turn on child mode</string>
+    <string name="policy_v6_speech_consent_positioning">Child mode is not strict control. It helps your child practice time management. Talk with your child first and agree on the rules together before turning it on.</string>
+    <string name="policy_v6_speech_consent_data">Local quizzes read aloud with Bing by default. Question, option, answer and explanation text is sent to Microsoft Bing servers.</string>
+    <string name="policy_v6_speech_consent_stability">Bing speech uses an unofficial interface that may stop working or be rate-limited at any time; a speech failure never blocks answering.</string>
+    <string name="policy_v6_speech_consent_personal">Do not put names, schools, phone numbers or other personal information in quiz content.</string>
+    <string name="policy_v6_speech_consent_hint">Quiz pages read aloud by default. A child can press the stop button to pause automatic reading on later pages, then tap the read button at any time to hear the page again. Change the voice source in Parent Center.</string>
+    <string name="policy_v6_speech_consent_toggle">Read quiz pages aloud automatically</string>
+    <string name="policy_v6_speech_consent_cancel">Cancel</string>
+    <string name="policy_v6_speech_consent_continue">I understand, continue</string>
+
+    <string name="policy_v6_local_title">Local rules</string>
+    <string name="policy_v6_local_note">After binding remote management, TV rules become read-only. Remote management is a commercial service; activate it in Parent app on your phone.</string>
+    <string name="policy_v6_edit_hint">Left/right to adjust; OK/Back when done</string>
+    <string name="policy_v6_nav_hint">Up/down to select, OK to edit, Left to go back</string>
+    <string name="policy_v6_rail_hint">Up/down to select · OK to confirm · → to open</string>
+    <string name="policy_v6_rail_hint_touch">Tap a row to switch or open</string>
+    <string name="policy_v6_save_failed">Save failed. Try again.</string>
+    <string name="policy_v6_readonly_hint">Read-only. Manage rules on the phone.</string>
+
+    <!-- Legacy handoff pane. Unreachable while PolicyModeCoordinator.LOCAL_RULES_UPLOAD_ENABLED
+         is false; keep the text neutral because binding does not upload local rules or passwords. -->
+    <string name="policy_v6_migrate_title">Preparing remote management…</string>
+    <string name="policy_v6_migrate_body">Rules are configured on the phone; TV rules will become read-only.</string>
+    <string name="policy_v6_migrate_retry">Retry</string>
+    <string name="policy_v6_migrate_step_bind">Bound</string>
+    <string name="policy_v6_migrate_step_upload">Syncing status</string>
+    <string name="policy_v6_migrate_step_done">Done</string>
+    <string name="policy_v6_migrate_failed">Sync failed. Check the network and try again.</string>
+    <string name="policy_v6_migrate_need_pin">Enter the device admin password to continue.</string>
+    <string name="policy_v6_migrate_no_rules">No local rules are available.</string>
+
+    <string name="policy_v6_wait_config">Bound, waiting for cloud config</string>
+    <string name="policy_v6_wait_config_body">The TV is still protected by its current rules. Retry when the network is available.</string>
+    <string name="policy_v6_retry">Retry</string>
+    <string name="policy_v6_retry_failed">Cloud configuration is still unavailable. Check the network and retry.</string>
+
+    <string name="policy_v6_summary_title">Remote management</string>
+    <string name="policy_v6_service">Service</string>
+    <string name="policy_v6_service_value">XH-TV · Parent app</string>
+    <string name="policy_v6_summary_managed">Bound · Managed on phone</string>
+    <string name="policy_v6_mode">Guard mode</string>
+    <string name="policy_v6_mode_rule">Rule mode</string>
+    <string name="policy_v6_mode_redeem">Redeem mode</string>
+    <string name="policy_v6_today_usage">Today</string>
+    <string name="policy_v6_rule_time">Rule hours</string>
+    <string name="policy_v6_apps">Entertainment apps</string>
+    <string name="policy_v6_apps_all">All apps</string>
+    <string name="policy_v6_apps_count">%1$d apps selected</string>
+    <string name="policy_v6_last_sync">Last sync</string>
+    <string name="policy_v6_offline">Offline · last sync %1$s</string>
+    <string name="policy_v6_wait_apply">Waiting for TV</string>
+    <string name="policy_v6_wait_apply_body">Phone settings changed. This TV will apply them when it is online; it still uses the previous settings.</string>
+    <string name="policy_v6_redeem_none">No active redemption</string>
+    <string name="policy_v6_redeem_active">%1$d min left in redemption</string>
+    <string name="policy_v6_today_redeemed">Redeemed today</string>
+    <string name="policy_v6_rule_template_saved">Rule template saved; not running now</string>
+    <string name="policy_v6_phone_only">Manage rules and redemptions in Parent app on your phone.</string>
+
+    <string name="policy_v6_activation_section">Timing</string>
+    <string name="policy_v6_activation">Timing</string>
+    <string name="policy_v6_activation_manual">Manual</string>
+    <string name="policy_v6_activation_manual_hint">Quiz or single-use unlock; the parent sets each segment\'s length.</string>
+    <string name="policy_v6_quiz_challenge">Show quiz entry</string>
+    <string name="policy_v6_quiz_hint">When on, the quiz icon appears first on the lock screen. Turning it off does not affect entering the quiz from entertainment apps.</string>
+    <string name="policy_v6_quiz_setup">Question bank</string>
+    <string name="policy_v6_quiz_setup_sub">Open the parent center with your phone</string>
+    <string name="policy_v6_quiz_setup_status">Scan</string>
+    <string name="policy_v6_quiz_setup_summary">Scan the code below with your phone browser to open the parent center.</string>
+    <string name="policy_v6_quiz_web_title">Parent center</string>
+    <string name="policy_v6_quiz_web_same_wifi">Join the phone to the same Wi-Fi as the TV, then scan with a browser to open the parent center.</string>
+    <string name="policy_v6_quiz_web_purpose">Configure the question bank and download the parent app · Android only for now</string>
+    <string name="policy_v6_quiz_web_unlock">The web page can unlock the TV temporarily while it is locked.</string>
+    <string name="policy_v29_qr_pane_title">Parent center</string>
+    <string name="policy_v29_qr_pane_status">Phone setup</string>
+    <string name="policy_v29_qr_pane_summary">Scan with a browser to open the parent center on your phone</string>
+    <string name="policy_v29_qr_pane_download_hint">You can download the Android phone app in system settings</string>
+    <string name="policy_v6_study_apps">Study apps</string>
+    <string name="policy_v6_study_none">None</string>
+    <string name="policy_v6_study_hint">Study apps are never timed and only open in study mode.</string>
+    <string name="policy_v6_apps_shared_hint">Entertainment and study apps are set once for child mode.</string>
+    <string name="policy_v6_study_saved">Study apps saved</string>
+    <string name="policy_v6_apps_in_study">This app is a study app. Remove it from Study apps first.</string>
+
+    <string name="policy_v6_source_section">Other entries</string>
+    <string name="policy_v6_source_entries">Show source entries</string>
+    <string name="policy_v6_source_entries_on">Shown in kids mode</string>
+    <string name="policy_v6_source_entries_off">Hidden in kids mode</string>
+    <string name="policy_v6_source_entries_hint">Only Aerial\'s own entries are controlled; the TV\'s native Source key or CEC may still switch inputs.</string>
+    <string name="policy_v6_source_entries_saved">Source entry setting saved</string>
+
+    <string name="policy_v6_switch_off_confirm">Press OK again to turn off</string>
+    <string name="policy_v6_switch_off_migrating">Sync is not finished. Turn it on again to continue.</string>
+    <string name="policy_v6_remove_confirm">Press OK again to remove this window</string>
+    <string name="policy_v6_bind_note">After binding, TV rules and the device admin password entry are read-only; local mode is unavailable while bound. Unbinding turns off child mode; local rules stay and must be re-enabled manually. Activate it in Parent app.</string>
+    <string name="policy_v6_bind_provider">Commercial service · XH-TV · Parent app on your phone</string>
+    <string name="policy_v6_upload_done">Saved.</string>
+
+    <string name="policy_v6_consent_title">Turn on remote management?</string>
+    <string name="policy_v6_consent_subtitle">Local mode is complete and free forever; remote management is an optional cloud service.</string>
+    <string name="policy_v6_consent_body">Remote management needs cloud servers and long-term maintenance of the remote system, so it is provided as a commercial service. Activate it in Parent app; not activating it does not affect any local mode features.</string>
+    <string name="policy_v6_consent_agree">Open on phone and bind</string>
+    <string name="policy_v6_consent_cancel">Stay in local mode</string>
+    <string name="policy_v6_consent_provider">Provided by XH-TV · Parent app on your phone</string>
+    <string name="policy_v6_consent_local_title">Local mode</string>
+    <string name="policy_v6_consent_local_badge">Open source · Current</string>
+    <string name="policy_v6_consent_local_body">Works without internet: rules, unlocks and quizzes all run on the TV.</string>
+    <string name="policy_v6_consent_remote_title">Remote management</string>
+    <string name="policy_v6_consent_remote_badge">Optional · Cloud service</string>
+    <string name="policy_v6_consent_remote_body">· Set rules and change the device password from your phone\n· View usage time and quiz records\n· Use the cloud question bank</string>
+    <string name="policy_v6_consent_point_bind">After binding: child mode is configured from the phone and TV settings become read-only; local rules are kept.</string>
+    <string name="policy_v6_consent_point_password">After binding, you can set or change the device admin password in Parent app; the new password is sent to the TV. The TV does not upload its local password.</string>
+    <string name="policy_v6_consent_point_unbind">After unbinding: child mode turns off automatically (the TV is temporarily unrestricted); local rules are kept and can be re-enabled anytime.</string>
+    <string name="policy_v6_consent_privacy">After binding, the device number, model and OS version, app version, launchable app list and icons, usage time and quiz records are synced to the cloud for phone-side management and records; local rules stay on the TV and are not uploaded. See the Privacy Policy.</string>
+    <string name="policy_v6_consent_checkbox">I have read the notice above and agree to the User Agreement and Privacy Policy, and confirm I am authorized to manage this TV.</string>
+    <string name="policy_v6_consent_legal_open">View User Agreement and Privacy Policy</string>
+    <string name="policy_v6_legal_title">User Agreement and Privacy Policy</string>
+    <string name="policy_v6_legal_version">v1.2 · 2026-11-28</string>
+    <string name="policy_v6_legal_note">The full text is in Chinese. Translations, if any, are for reference only; the Chinese version prevails.</string>
+    <string name="policy_v6_legal_scroll_hint">Up/down to scroll · Back to close</string>
+    <string name="policy_v6_legal_load_failed">The agreement could not be loaded. Go back and try again.</string>
+    <string name="policy_v6_consent_need_check">Please accept the terms first</string>
+
+    <string name="policy_v6_auto_update">Auto update</string>
+    <string name="policy_v6_auto_consent_title">Turn on child mode and auto update?</string>
+    <string name="policy_v6_auto_consent_body">Turning on child mode also turns on Auto Update, so this TV gets new versions and fixes promptly. New versions download and install automatically while the TV is idle, without interrupting viewing. You can turn Auto Update off at any time in Parent Center.</string>
+    <string name="policy_v6_auto_consent_confirm">Turn both on</string>
+    <string name="policy_v6_auto_consent_cancel">Cancel</string>
+</resources>

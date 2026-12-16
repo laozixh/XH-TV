@@ -1,192 +1,119 @@
-<div align="center">
+# XH-TV
 
-<img src="screenshot/app_icon.png" width="96" alt="AC+ TV Launcher 图标">
+XH-TV 是一款独立的 Android TV 桌面（Launcher）：以 **AC-Plus-TV**（Aerial 系电视桌面）为基底，移植了 **PlanYourTV** 的完整儿童模式与家长管控能力，并保留原有的桌面、壁纸、屏保、更新与守护功能。
 
-# AC+ TV Launcher
+本应用默认**完全本地运行**：不绑定任何云端后端，不连接任何上游官方服务。远程管理与云端壁纸库能力仍然保留，只在构建时通过参数显式配置后才会启用。
 
-**Aerial + CleanYourTV，二合一，一次装好。**
+## 功能
 
-打开电视，先看到想看的；系统臃肿，电视上自己就能瘦。<br>
-无广告、无推荐流，带资深影迷预告片轮播、Top Shelf 订阅卡片、和风天气与内置系统瘦身。
+- **桌面与系统**：应用网格、文件夹、壁纸/航拍影片、屏保、输入源、快捷设置、更新检查、守护/恢复（HomeGuardService）、家长端本地 Web 页面。
+- **儿童模式**（移植自 PlanYourTV）：
+  - 儿童模式设置（密码/PIN、允许的应用、允许的来源播放器、屏蔽其他应用、暂停/恢复）
+  - 时间规则与每日使用时长限制、到点锁定、锁屏界面（KidsLockScreen / KidsSetupSheet）
+  - 儿童模式下的家长门禁、退出与暂停流程
+  - 家长中心（PolicyParentCenter）、政策规则、学习/答题（quiz）与儿童墙（kidswall）
+- **更新**：从 GitHub Releases 检查更新（`version.txt`、`notes.json`、按 flavor 发布的 APK），支持静默安装能力检测与下载安装。
+- **品牌**：应用名、图标、横幅、Web 页面与文案均为 XH-TV；不包含上游品牌与官方宣传素材。
 
-[四大原创](#四大原创) · [对比](#对比) · [安装](#安装) · [致谢](#致谢)
+## 环境要求
 
-<a href="https://acplus-tv.github.io"><img alt="官网" src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-2997ff?style=for-the-badge&logo=safari&logoColor=white"></a>
-<a href="https://github.com/alienwaregf/AC-Plus-TV/releases/latest"><img alt="下载 APK" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20APK-34a853?style=for-the-badge&logo=android&logoColor=white"></a>
-<a href="#安装"><img alt="安装" src="https://img.shields.io/badge/%E5%AE%89%E8%A3%85-d97757?style=for-the-badge&logo=gnubash&logoColor=white"></a>
+- JDK 17（`JAVA_HOME`）
+- Android SDK：platform `android-36`、build-tools `35.0.0` / `36.0.0`、platform-tools
+- 通过 `ANDROID_HOME` 或 `local.properties` 中的 `sdk.dir` 指定 SDK 路径
+- Gradle Wrapper 8.14.3（仓库自带）
 
-<a href="https://github.com/alienwaregf/AC-Plus-TV/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/alienwaregf/AC-Plus-TV?style=flat-square&label=%E7%89%88%E6%9C%AC&color=2997ff"></a>
-<img alt="包名 com.acplus.tv" src="https://img.shields.io/badge/%E5%8C%85%E5%90%8D-com.acplus.tv-555555?style=flat-square">
-<img alt="Android TV 5.0+" src="https://img.shields.io/badge/Android%20TV-5.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white">
-<a href="#致谢"><img alt="鸣谢 Aerial·CleanYourTV" src="https://img.shields.io/badge/%E9%B8%A3%E8%B0%A2-Aerial%C2%B7CleanYourTV-555555?style=flat-square"></a>
-
-![AC+ TV Launcher 主屏幕实拍：YouTube Top Shelf 大卡片](screenshot/TopShelf_YouTube_115XR90M2.png)
-
-*打开电视就是这样：YouTube 订阅卡片在上，玻璃底板在下*
-
-</div>
-
----
-
-## 为什么叫 AC+
-
-- **A** = **[Aerial](https://github.com/pengchujin/aerial-tv)**：干净的 Apple TV 风格 Android TV 桌面底子
-- **C** = **[CleanYourTV](https://github.com/Gathin23/cleanyourtv)**：按电视型号匹配的内置系统瘦身能力
-- **+** = **两者都没有的独占功能**：资深影迷预告片自动轮播、Top Shelf 订阅大卡片、和风天气页、电视端免电脑一键瘦身等原创体验
-
----
-
-## 四大原创
-
-下面四样，Aerial 和 CleanYourTV 原版都没有，是这个版本自己做的。
-
-### 1. 🎬 资深影迷：热门影视轮播，预告片自动播
-
-打开电视就是今日热门电影与剧集。全屏高清剧照轮播，停顿片刻即可在桌面原地自动播放带字幕的预告片，不用点、不用跳 App，同时展示 TMDB、IMDb、烂番茄评分与播出平台；按确认可直达 YouTube 观看完整预告，屏保同样支持全屏剧照轮播。
-
-| ![资深影迷壁纸实拍](screenshot/%E8%B5%84%E6%B7%B1%E5%BD%B1%E8%BF%B7%E5%A3%81%E7%BA%B8_115XR90M2.png) | ![资深影迷屏保实拍](screenshot/%E8%B5%84%E6%B7%B1%E5%BD%B1%E8%BF%B7%E5%B1%8F%E4%BF%9D_115XR90M2.png) |
-| :---: | :---: |
-| 桌面：带 Dock 与状态胶囊 | 屏保：全屏轮播 |
-
-> 在手机页填一次 TMDB Key 即可开启。
-
-### 2. 🍎 Top Shelf：把想看的内容直接搬上桌面
-
-像 Apple TV 一样，聚焦第一排 App 时，上方直接呈现大卡片内容流，不用先进 App 翻找：
-
-- **YouTube 订阅**：桌面直接刷关注频道和关键词的最新视频，按确认直达播放
-- **哔哩热门 / 虎牙直播 / AfuseKtV**：热门视频、正在开播的直播间与媒体库影视海报直接在桌面浏览
-- **高度自定义**：第一排 App 聚焦背景、App 图标与天气磁贴都支持在手机页随心更换
-
-| ![YouTube Top Shelf 实拍](screenshot/TopShelf_YouTube_115XR90M2.png) | ![哔哩 Top Shelf 实拍](screenshot/TopShelf_%E4%BA%91%E8%A7%86%E5%90%AC%E5%B0%8F%E7%94%B5%E8%A7%86_115XR90M2.png) |
-| :---: | :---: |
-| YouTube 订阅 | 哔哩热门 |
-| ![虎牙 Top Shelf 实拍](screenshot/TopShelf_%E4%BA%91%E8%A7%86%E5%90%AC%E8%99%8E%E7%94%B5%E7%AB%9E_115XR90M2.png) | ![AfuseKtV Top Shelf 实拍](screenshot/TopShelf_AfuseKtV_115XR90M2.png) |
-| 虎牙直播 | AfuseKtV |
-
-### 3. 🌦️ 和风天气：常驻胶囊 + 全屏天气页
-
-桌面右上角常驻时间与实时天气，点进内置「天气」图标可查看暗色全屏天气页——实时温度、体感、空气质量、天气预警、整点与七天预报、日出日落及生活指数一屏尽览；Top Shelf 模式下也支持直接展开天气大卡片。
-
-![天气 Shelf 实拍：七天预报、空气质量条、日出日落、预警药丸](screenshot/%E5%A4%A9%E6%B0%94_115XR90M2.png)
-
-<p align="center"><em>Top Shelf 模式下的天气 Shelf：七天预报在上，空气质量条在下，Dock 留在下面、内容避开它</em></p>
-
-### 4. 🧹 系统瘦身：电视上直接做，不碰电脑
-
-不用连电脑、不用敲命令，在电视上拿遥控器就能给臃肿的系统瘦身：自动匹配当前电视型号的推荐停用清单，支持一键停用或逐个开关，只停用不卸载，随时可以「后悔药」一键恢复。
-
-![系统瘦身页实拍](screenshot/%E7%B3%BB%E7%BB%9F%E7%98%A6%E8%BA%AB%E9%A1%B5_115XR90M2.png)
-
-<p align="center"><em>按型号匹配的瘦身清单：支持一键停用、逐个开关与后悔药一键恢复</em></p>
-
----
-
-## 还有这些
-
-### 🛍️ 内置应用市场：官方直链一键装
-
-内置「应用市场」图标，浮窗集成 Emotn Store、Open Shelf、Aptoide TV，自动检测官方最新版本：未安装点「安装」、有新版点「更新」、已是最新点「打开」直达。
-
-### 📡 信号源：不用切就能看
-
-第一排的信号源（HDMI、电视直播等）聚焦时直接全屏预览画面，不用真的切过去；同时左边的时钟隐藏，右上角胶囊显示时间 + 天气。
-
-### 📱 手机页：拿手机改设置
-
-手机和电视连同一 Wi-Fi，浏览器打开 `http://<电视 IP>:8799` 就能改设置：加 YouTube 订阅频道、给第一排 App 换背景图、填 TMDB Key 和和风 Key……不用在电视上打字。
-
-### 📦 两个包 + 软件内更新
-
-- **标准版**：可设为默认桌面（索尼等大多数电视）
-- **NoHome 版**：给装不上桌面类 App 的电视（部分 TCL、海信），靠无障碍服务接管主页键，开机自动进
-- 新版发布后电视自己提示更新，更新说明只显示更新日志那一段
-
-### 🖼️ 航拍壁纸 / 屏保
-
-Aerial 那套：航拍片单每天现拉新目录；屏保还有视频、资深影迷、待机显示（纯黑时钟，白天纯白、夜里 18:00–06:00 暗红）。
-
-| ![航拍壁纸实拍](screenshot/%E8%88%AA%E6%8B%8D%E5%A3%81%E7%BA%B8_115XR90M2.png) | ![航拍屏保实拍](screenshot/%E8%88%AA%E6%8B%8D%E5%B1%8F%E4%BF%9D_115XR90M2.png) |
-| :---: | :---: |
-| 航拍壁纸：俯瞰纽约时代广场 | 航拍屏保：俯瞰纽约时代广场 |
-
-### 📺 机型适配
-
-持续跟上游同步，不只索尼：小米、TCL、海信等机型的设置页与 Home 键修法也在跟。
-
----
-
-## 对比
-
-先看一眼换桌面之前和之后：
-
-| ![电视原装首页实拍](screenshot/%E8%87%AA%E5%B8%A6%E6%A1%8C%E9%9D%A2_115XR90M2.png) | ![AC+ TV Launcher 主屏幕实拍](screenshot/%E8%88%AA%E6%8B%8D%E5%A3%81%E7%BA%B8_115XR90M2.png) |
-| :---: | :---: |
-| 电视原装首页 | AC+ TV Launcher |
-
-|  | AC+ TV Launcher（我们） | Aerial | CleanYourTV |
-|---|---|---|---|
-| **资深影迷轮播 + 预告片自动播** | ✅ | ❌ | ❌ |
-| **Top Shelf 自定义内容卡片** | ✅ | ❌ | ❌ |
-| **和风天气 + 内置天气页** | ✅ | ✅（自带天气源） | 插件提供 |
-| **系统瘦身（电视上直接做）** | ✅ | ❌ | ✅（独立 App） |
-| **电视桌面 + 屏保** | ✅ | ✅ | ✅ |
-| **两个包（标准 / NoHome）** | ✅ | — | — |
-| **软件内更新** | ✅ | 覆盖安装 | — |
-
----
-
-## 安装
-
-电脑和电视连同一个网络。不用 root。
-
-### 1. 打开电视的 ADB 调试
-
-设置 → 设备偏好设置 → 关于 → 连按「内部版本号」7 次，再在开发者选项里打开「USB 调试」（有无线调试的也打开）。电视的 IP 在「设置 → 网络 → 已连接的网络」里。第一次连接时电视会问是否允许调试，选「始终允许」。
-
-### 2. 选一个 APK
-
-两个包是同一个软件，只差桌面声明，按电视选一个（链接永远指向最新版）：
-
-| 电视 | 下载 |
-|---|---|
-| 📺 支持换桌面（大多数电视，如索尼） | [![APK](https://img.shields.io/badge/APK-ARMv7%20%7C%20ARMv8%20%7C%20x64-green?logo=android)](https://github.com/alienwaregf/AC-Plus-TV/releases/latest/download/ACPlus-TV-Launcher.apk) |
-| 📺 不支持换桌面（装不上桌面类 App，如部分 TCL、海信） | [![APK](https://img.shields.io/badge/APK-ARMv7%20%7C%20ARMv8%20%7C%20x64-green?logo=android)](https://github.com/alienwaregf/AC-Plus-TV/releases/latest/download/ACPlus-TV-Launcher-NoHome.apk) |
-
-然后装到电视上（文件名换成你下的那个）：
+## 构建
 
 ```bash
-adb kill-server && adb start-server && adb connect <电视IP>:5555
-adb -s <电视IP>:5555 install -r ACPlus-TV-Launcher.apk
+# Debug APK（standard flavor）
+./gradlew assembleDebug
+# 产物：app/build/outputs/apk/standard/debug/app-standard-debug.apk
+
+# Release APK（需要 local/signing.properties 中的发布签名；缺失时回退到本机 debug 签名）
+./gradlew assembleRelease
 ```
 
-装完按主页键，进的就是 AC+ TV Launcher。NoHome 版靠无障碍服务接管主页键，开机自动进。
+其他 flavor：
 
-### 3. 装完先填两个 Key
+```bash
+./gradlew assembleGuardDebug     # guard flavor：不声明 HOME intent-filter，通过无障碍服务接管桌面
+./gradlew assembleStandardRelease
+```
 
-手机页（`http://<电视 IP>:8799`）填 TMDB Key 和和风 Key，不然资深影迷和和风天气拉不到数据。
+版本号由构建时间自动生成：`versionName = yy.MMddHHmm`，`versionCode = 自 2026-01-01 起的分钟数`（Asia/Shanghai）。
 
----
+### 可选构建参数（云服务 / 远程管理 / 云端壁纸库）
 
-## 致谢
+默认不传入任何参数时：`CLOUD_ENABLED=false`，远程管理入口隐藏，不安装 HTTP/MQTT 适配器；儿童模式与学习功能完全本地可用。
 
-- **[pengchujin/aerial-tv](https://github.com/pengchujin/aerial-tv)**：Aerial 桌面本体（MIT 协议）。没有它，就没有这个桌面。
-- **[Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv)**：CleanYourTV 瘦身清单数据与思路。电视型号的瘦身清单（如 `sony-bravia-4k-vh2`）来自这个仓库的 `examples/`。
-- **TMDB / OMDb / Trakt / 和风天气**：片单、评分、预告片、天气数据来源。
-- 壁纸与航拍影片来自 Apple TV 与必应，版权归各自所有者。
+如需启用云端能力，可在构建时传入（与 PlanYourTV 相同的属性名）：
 
----
+```bash
+./gradlew assembleDebug \
+  -PtvApiBase=https://your.host \
+  -PtvMediaCatalogUrl=https://your.host/api/media/catalog \
+  -PtvMediaCatalogPortraitUrl=https://your.host/api/media/catalog/portrait \
+  -PtvAudioCatalogUrl=https://your.host/api/audio/catalog \
+  -PtvQbPort=8091 \
+  -PtvMqttUrl=tcp://your.host:1883 \
+  -PtvMqttTopicPrefix=your-prefix \
+  -PtvMqttClientPrefix=tv-app- \
+  -PtvOfficialBuild=false \
+  -PtvAppRecordNumber=
+```
 
-## 联系与赞赏 ☕️
+- `tvApiBase` 非空时 `CLOUD_ENABLED=true`，安装远程管理/云端政策适配器。
+- 云端壁纸库（媒体/音频目录）在配置了 `tvMediaCatalogUrl` 等目录地址后即可使用，即使不启用远程管理后端。
+- 不配置时所有云端目录 URL 为空，云端壁纸库保持关闭但代码与本地儿童墙库（`KidsWallLibraryHost`）仍保留。
 
-如果这个桌面让你家电视清爽了不少，欢迎加微信交流，或者请作者喝杯咖啡（完全自愿，软件永久免费开源）：
+### 更新源
 
-<div align="center">
+`app/src/main/java/com/acplus/tv/update/Updates.kt` 中的 `UPDATE_REPO` 当前为 `xh-tv/xh-tv`。发布仓库确定后，把该常量改为实际的 XH-TV 仓库地址即可（`owner/repo`），并在 Releases 中上传：
 
-| 作者微信 | 请作者喝咖啡（微信） | 请作者喝咖啡（支付宝） |
-| :---: | :---: | :---: |
-| <img src="app/src/main/res/drawable-nodpi/qr_author_wechat.png" width="160" alt="作者微信"> | <img src="app/src/main/res/drawable-nodpi/qr_buy_coffee.png" width="160" alt="微信赞赏"> | <img src="app/src/main/res/drawable-nodpi/qr_buy_coffee_alipay.png" width="160" alt="支付宝赞赏"> |
+- `version.txt`（最新版本名）
+- `notes.json`（更新说明）
+- 按 flavor 命名的 APK（`standard` / `guard`）
 
-</div>
+## 仓库结构
 
-<p align="center"><em>本页截图均为电视实拍，套 TCL 115XR90M2 外框展示；界面随版本更新会有变化，以最新版为准</em></p>
+```
+app/                 TV 应用（package com.acplus.tv；桌面、儿童模式接入、守护、更新等）
+policy/              政策/规则库（移植自 PlanYourTV）
+policy-runtime/      政策运行时（家长端、设备端共用）
+policy-quiz/         学习/答题引擎
+policy-web/          家长端 Web 页面与儿童墙前端资源
+scripts/             上游同步脚本
+docs/                项目文档（上游同步说明）
+gradle/              Gradle Wrapper
+```
+
+## 与上游同步
+
+本仓库保留了三个上游 remote，便于持续跟进上游修复与新功能：
+
+| remote | 上游仓库 | 用途 |
+| --- | --- | --- |
+| `upstream-acplus` | `alienwaregf/AC-Plus-TV` | 当前基底（桌面、守护、更新等） |
+| `upstream-aerial` | `pengchujin/aerial-tv` | 更上游的 Aerial 桌面基线 |
+| `upstream-planyourtv` | `heimi51168/planyourtv` | 儿童模式、政策、学习（quiz）、家长端模块 |
+
+运行同步脚本查看各上游的新提交与变更文件：
+
+```powershell
+# Windows PowerShell
+./scripts/sync-upstreams.ps1
+```
+
+```bash
+# Git Bash / Linux / macOS
+./scripts/sync-upstreams.sh
+```
+
+脚本只做 `git fetch` 并列出 `HEAD..<upstream>/main` 的提交与 `--stat`，不会自动修改工作区。具体合并/移植流程见 [docs/UPSTREAM-SYNC.md](docs/UPSTREAM-SYNC.md)。
+
+## 许可证与致谢
+
+- 本仓库代码按根目录 [LICENSE](LICENSE) 中的 MIT 许可证提供。
+- 字体许可见 [FONT-LICENSE-OFL.txt](FONT-LICENSE-OFL.txt)。
+- 致谢上游开源项目：[Aerial](https://github.com/pengchujin/aerial-tv)（pengchujin）、[AC-Plus-TV](https://github.com/alienwaregf/AC-Plus-TV)（alienwaregf）、[PlanYourTV](https://github.com/heimi51168/planyourtv)（heimi51168）及其贡献者。
+- XH-TV 是独立项目，不是任何上游项目的官方版本，也不代表其官方立场。

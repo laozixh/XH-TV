@@ -91,6 +91,7 @@ import com.acplus.tv.apps.SourceLooks
 import com.acplus.tv.settings.AerialSettings
 import com.acplus.tv.system.Brightness
 import com.acplus.tv.system.HomeStatus
+import com.acplus.tv.system.HisenseLaserPanel
 import com.acplus.tv.system.LaunchFallback
 import com.acplus.tv.system.NetKind
 import com.acplus.tv.system.OutputDevice
@@ -114,6 +115,29 @@ import com.acplus.tv.update.ReleaseNotes
 import com.acplus.tv.update.SelfCompile
 import com.acplus.tv.update.Updates
 import com.acplus.tv.wallpaper.PhoneServer
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.acplus.tv.phone.compat.RouteKey
+import com.acplus.tv.phone.compat.SettingsRoute
+import com.acplus.tv.phone.compat.VendorCatalog
+import com.acplus.tv.phone.compat.VendorProbe
+import com.acplus.tv.phone.compat.VendorProfile
+import com.acplus.tv.ProductTraits
+import com.acplus.tv.settings.Restricted
+import com.acplus.tv.settings.RestrictedKind
+import com.acplus.tv.policy.PolicyModeCoordinator
+import com.acplus.tv.policy.PolicyProduct
+import com.planyourtv.policy.GuardStatus
+import androidx.compose.runtime.collectAsState
+import com.acplus.tv.ui.phoneContentMaxHeight
+import com.acplus.tv.ui.policy.KidsWallPanelContent
+import com.acplus.tv.ui.home.kidsTimeLine
 import java.time.LocalDateTime
 
 @Composable
@@ -135,6 +159,7 @@ fun ControlCenter(
             CcPage.Inputs -> vm.overlay = Overlay.ControlCenter(CcPage.Main)
             CcPage.InputSettings -> vm.overlay = Overlay.ControlCenter(CcPage.Inputs, focusInputSettings = true)
             CcPage.Update, CcPage.Setup -> vm.overlay = Overlay.ControlCenter(CcPage.Main)
+            CcPage.KidsWall -> vm.overlay = Overlay.ControlCenter(CcPage.Main)
         }
     }
 
@@ -177,11 +202,16 @@ fun ControlCenter(
                 ) { p ->
                     Box(Modifier.padding(16.dp)) {
                         when (p) {
-                            CcPage.Main -> MainPage(vm, now, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen)
+                            CcPage.Main -> if (Restricted.active) {
+                                KidsPage(vm, now, visible)
+                            } else {
+                                MainPage(vm, now, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen)
+                            }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)
                             CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p)
                             CcPage.Setup -> SetupPage(vm, visible, onOpen)
                             CcPage.Update -> UpdatePage(vm, visible)
+                            CcPage.KidsWall -> KidsWallPage(vm, visible && page == p)
                         }
                     }
                 }
@@ -204,6 +234,8 @@ private fun MainPage(
     val notches = remember { Brightness.notches(context) }
     val showsVolume = remember { OutputDevice.showsVolume(context) }
     val showsBrightness = remember { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }
+    val policyState = PolicyModeCoordinator.state.collectAsState().value
+    val parentOverrideActive = policyState.guardState == GuardStatus.PARENT_OVERRIDE
     PollBrightness(vm, notches != null, poll)
     val first = remember { FocusRequester() }
     val personalizeFocus = remember { FocusRequester() }
@@ -296,12 +328,47 @@ private fun MainPage(
         if (showsBrightness) BrightnessRow(vm, notches)
 
         Spacer(Modifier.height(6.dp))
+        // Kids and Elders mode was set aside with a PIN; this is the way back in.
+        if (Restricted.enabled && Restricted.suspended) {
+            MenuRow(
+                Glyph.Kids,
+                stringResource(if (Restricted.kind == RestrictedKind.Kids) R.string.cc_kids_back else R.string.cc_elders_back),
+                onClick = {
+                    Restricted.start()
+                    vm.overlay = Overlay.None
+                },
+            )
+        }
         MenuRow(
             Glyph.Photo,
             stringResource(R.string.cc_personalize),
             focusRequester = personalizeFocus,
             onClick = { vm.overlay = Overlay.Wallpaper() },
         )
+        // The parent center is the phone-side control page; the TV opens its link or QR.
+        MenuRow(
+            Glyph.Shield,
+            stringResource(R.string.cc_parent_control),
+            onClick = { PolicyProduct.openParentSettings() },
+            trailing = "›",
+        )
+        MenuRow(
+            Glyph.Check,
+            stringResource(R.string.cc_status_title),
+            onClick = vm::openGuardStatusCheck,
+        )
+        // A parent override lasts until the screen goes off, so Home can return to the child
+        // without going through the lock screen again.
+        if (parentOverrideActive) {
+            MenuRow(
+                Glyph.Kids,
+                stringResource(R.string.cc_enter_child_mode),
+                onClick = {
+                    vm.overlay = Overlay.None
+                    PolicyModeCoordinator.resumeChildGuard()
+                },
+            )
+        }
         vm.bootTargetLabel()?.let { name ->
             MenuRow(
                 Glyph.Power,
@@ -418,7 +485,7 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
     val canInstall = remember { Updates.canInstall(context) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(Unit) {
-        val url = "https://github.com/alienwaregf/AC-Plus-TV/releases/latest"
+        val url = "https://github.com/xh-tv/xh-tv/releases/latest"
         qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
     }
     Column {
@@ -541,7 +608,7 @@ private fun UpdateNotes(notes: List<ReleaseNotes>) {
 }
 
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     glyph: Glyph,
     label: String,
     focusRequester: FocusRequester? = null,
@@ -566,11 +633,13 @@ private fun RoundButton(
 @Composable
 private fun SliderRow(
     glyph: Glyph,
+    label: String? = null,
     level: Float,
     value: String,
     steps: Int,
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val atLevel by rememberUpdatedState(level)
@@ -583,6 +652,7 @@ private fun SliderRow(
     Pressable(
         onClick = onClick,
         focusedScale = 1.03f,
+        focusRequester = focusRequester,
         modifier = modifier.fillMaxWidth(),
         onKey = { e ->
             val code = e.nativeKeyEvent.keyCode
@@ -627,9 +697,15 @@ private fun SliderRow(
 }
 
 @Composable
-private fun VolumeRow(vm: HomeViewModel, returnTo: FocusRequester) {
+internal fun VolumeRow(
+    vm: HomeViewModel,
+    returnTo: FocusRequester,
+    focusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier,
+) {
     val volume = vm.volume
     SliderRow(
+        label = stringResource(R.string.cc_volume),
         glyph = if (volume.muted && !volume.external) Glyph.SpeakerMuted else Glyph.Speaker,
         level = if (volume.muted || volume.external) 0f else volume.fraction,
         value = when {
@@ -639,13 +715,14 @@ private fun VolumeRow(vm: HomeViewModel, returnTo: FocusRequester) {
         },
         steps = volume.max,
         onStep = vm::adjustVolume,
-        modifier = Modifier.focusProperties { up = returnTo },
+        modifier = modifier.focusProperties { up = returnTo },
+        focusRequester = focusRequester,
         onClick = vm::toggleMute,
     )
 }
 
 @Composable
-private fun PollBrightness(vm: HomeViewModel, native: Boolean, enabled: Boolean) {
+internal fun PollBrightness(vm: HomeViewModel, native: Boolean, enabled: Boolean) {
     val context = LocalContext.current
     val xgimi = remember { SystemProbe.xgimiBrightnessLevel() != null }
     LaunchedEffect(xgimi, native, enabled) {
@@ -659,30 +736,40 @@ private fun PollBrightness(vm: HomeViewModel, native: Boolean, enabled: Boolean)
 }
 
 @Composable
-private fun BrightnessRow(vm: HomeViewModel, notches: Int?) {
+internal fun BrightnessRow(
+    vm: HomeViewModel,
+    notches: Int? = null,
+    laser: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val xgimi = remember { SystemProbe.xgimiBrightnessLevel() != null }
     val level = vm.brightness
+    val steps = if (laser) HisenseLaserPanel.LEVEL_MAX else notches
     if (level == null) {
         MenuRow(Glyph.Sun, stringResource(R.string.cc_brightness), onClick = {
             vm.overlay = Overlay.None
             SystemProbe.openPictureSettings(context)
-        }, trailing = stringResource(R.string.cc_brightness_in_settings) + " ›")
+        }, modifier = modifier, focusRequester = focusRequester, trailing = stringResource(R.string.cc_brightness_in_settings) + " ›")
     } else {
         SliderRow(
+            label = stringResource(R.string.cc_brightness),
             glyph = Glyph.Sun,
             level = level,
             value = when {
                 vm.brightnessBoost == true -> "10+"
-                notches != null -> Math.round(level * notches).toString()
+                steps != null -> Math.round(level * steps).toString()
                 else -> Math.round(level * 100).toString()
             },
             steps = when {
-                notches != null -> notches
+                steps != null -> steps
                 xgimi -> SystemProbe.xgimiBrightnessMax
                 else -> 20
             },
             onStep = vm::adjustBrightness,
+            modifier = modifier,
+            focusRequester = focusRequester,
             onClick = {},
         )
     }
@@ -823,4 +910,132 @@ private fun ChoiceRow(text: String, selected: Boolean, focusRequester: FocusRequ
             if (selected) GlyphIcon(Glyph.Check, fg, 16.dp)
         }
     }
+}
+
+internal fun recordAudioGranted(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+/**
+ * App details is the route that can also recover a "don't ask again" grant on
+ * every OEM. The row never requests the permission in place: the read-aloud
+ * page owns its own rationale and request.
+ */
+internal fun appDetailsIntent(context: Context): Intent =
+    Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Loading state of the phone vendor block: the shipped table either parsed or it did not. */
+internal sealed interface PhoneVendorState {
+    data object Loading : PhoneVendorState
+
+    /** The table failed to load or parse; the cause is logged, the page shows that it failed. */
+    data object Failed : PhoneVendorState
+
+    data class Loaded(
+        val profile: VendorProfile,
+        val autostart: SettingsRoute,
+        val backgroundPopup: SettingsRoute,
+    ) : PhoneVendorState
+}
+
+private const val AUTOSTART_TAG = "PhoneAutostart"
+
+/**
+ * PHONE-SEAM: a phone keeps the guard across restarts through the system's autostart switch,
+ * which has no readable state. The vendor table may carry a route measured on the real device;
+ * an unmeasured vendor gets its measured manual steps instead, and a table that cannot be read
+ * is reported rather than shown as "no route".
+ */
+@Composable
+internal fun rememberPhoneVendorState(): PhoneVendorState {
+    val context = LocalContext.current
+    var state by remember { mutableStateOf<PhoneVendorState>(PhoneVendorState.Loading) }
+    LaunchedEffect(Unit) {
+        state = withContext(Dispatchers.IO) {
+            try {
+                val catalog = VendorCatalog.load(context.assets)
+                val probe = VendorProbe(context, catalog)
+                val profile = probe.profileFor()
+                PhoneVendorState.Loaded(
+                    profile = profile,
+                    autostart = probe.resolve(profile, RouteKey.AUTOSTART),
+                    backgroundPopup = probe.resolve(profile, RouteKey.BACKGROUND_POPUP),
+                )
+            } catch (e: Exception) {
+                Log.e(AUTOSTART_TAG, "phone vendor catalog could not be read", e)
+                PhoneVendorState.Failed
+            }
+        }
+    }
+    return state
+}
+
+/**
+ * Control Center in Kids and Elders mode (Restricted): the time, the day's time left, and leaving
+ * the mode with the PIN, plus volume and brightness on a TV.
+ */
+@Composable
+private fun KidsPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean) {
+    val first = remember { FocusRequester() }
+    val context = LocalContext.current
+    val laser = remember { HisenseLaserPanel.usable(context) }
+    val showsVolume = remember { !ProductTraits.isPhone && OutputDevice.showsVolume(context) }
+    val showsBrightness = remember {
+        !ProductTraits.isPhone && OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context)
+    }
+    PollBrightness(vm, laser, enabled = takeFocus)
+    LaunchedEffect(Unit) {
+        if (!takeFocus) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.then(
+            if (ProductTraits.isPhone) {
+                Modifier.heightIn(max = phoneContentMaxHeight(72.dp)).verticalScroll(rememberScrollState())
+            } else {
+                Modifier
+            },
+        ),
+    ) {
+        BasicText(timeText(now), style = Type.SmallClock.copy(fontSize = Type.LargeTitle.fontSize * 1.05f))
+        BasicText(dateText(now), style = Type.Callout)
+        kidsTimeLine()?.let {
+            Spacer(Modifier.height(6.dp))
+            BasicText(it, style = Type.Callout.copy(color = Palette.SecondaryLabel))
+        }
+        Spacer(Modifier.height(12.dp))
+        if (showsVolume) {
+            VolumeRow(vm, first)
+            Spacer(Modifier.height(6.dp))
+        }
+        if (showsBrightness) BrightnessRow(vm, laser = laser)
+        if (Restricted.kind == RestrictedKind.Kids) {
+            Spacer(Modifier.height(6.dp))
+            MenuRow(
+                Glyph.Photo,
+                stringResource(R.string.cc_personalize),
+                onClick = { vm.overlay = Overlay.ControlCenter(CcPage.KidsWall) },
+                trailing = "›",
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        MenuRow(
+            Glyph.Shield,
+            stringResource(if (Restricted.kind == RestrictedKind.Kids) R.string.cc_kids_leave else R.string.cc_elders_leave),
+            focusRequester = first,
+            onClick = vm::leaveKidsMode,
+        )
+    }
+}
+
+@Composable
+private fun KidsWallPage(vm: HomeViewModel, takeFocus: Boolean) {
+    KidsWallPanelContent(
+        takeFocus = takeFocus,
+        onBack = { vm.overlay = Overlay.ControlCenter(CcPage.Main) },
+    )
 }

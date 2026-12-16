@@ -19,12 +19,12 @@ import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
 
-final class LegacyUpdateTls {
+public final class LegacyUpdateTls {
     private static SSLSocketFactory socketFactory;
 
     private LegacyUpdateTls() {}
 
-    static void configure(Context context, HttpURLConnection connection)
+    public static void configure(Context context, HttpURLConnection connection)
             throws IOException, GeneralSecurityException {
 
         if (Build.VERSION.SDK_INT >= 24 || !(connection instanceof HttpsURLConnection)) return;

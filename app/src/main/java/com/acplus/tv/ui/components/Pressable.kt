@@ -58,6 +58,7 @@ fun Pressable(
     enabled: Boolean = true,
     focusRequester: FocusRequester? = null,
     focusedScale: Float = 1.06f,
+    onFocused: ((Boolean) -> Unit)? = null,
     onKey: ((KeyEvent) -> Boolean)? = null,
     label: String? = null,
     content: @Composable BoxScope.(PressState) -> Unit,
@@ -66,6 +67,7 @@ fun Pressable(
     val ownRequester = remember { FocusRequester() }
     val requester = focusRequester ?: ownRequester
     val click by rememberUpdatedState(onClick)
+    val focusChanged by rememberUpdatedState(onFocused)
     val reduced = LocalReducedMotion.current
     val scale by animateFloatAsState(
         targetValue = when {
@@ -87,6 +89,7 @@ fun Pressable(
                     state.pressed = false
                     state.byKey = false
                 }
+                focusChanged?.invoke(it.isFocused)
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput

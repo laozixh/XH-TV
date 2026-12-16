@@ -76,6 +76,9 @@ import androidx.compose.ui.unit.dp
 import com.acplus.tv.CcPage
 import com.acplus.tv.ControlCenterFocus
 import com.acplus.tv.apps.SourceLooks
+import com.acplus.tv.ProductTraits
+import com.acplus.tv.ui.PhoneLayout
+import com.acplus.tv.ui.phoneWindowSize
 import com.acplus.tv.HomeViewModel
 import com.acplus.tv.Overlay
 import com.acplus.tv.WallpaperFocus
@@ -86,6 +89,13 @@ import com.acplus.tv.ui.weather.WeatherPage
 import com.acplus.tv.ui.weather.WeatherShelf
 import com.acplus.tv.weather.Weather
 import com.acplus.tv.settings.AerialSettings
+import com.acplus.tv.settings.KidsLock
+import com.acplus.tv.settings.Restricted
+import com.acplus.tv.guard.KidsWatch
+import com.acplus.tv.policy.PolicyModeCoordinator
+import com.acplus.tv.ui.policy.LocalPolicyFocusNames
+import com.acplus.tv.ui.policy.LocalPolicyHomeWallpaper
+import com.acplus.tv.ui.policy.PolicyHomeFilm
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import com.acplus.tv.apps.AppBackgrounds
@@ -153,7 +163,26 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
     else -> 28.dp
 }
 
+/** [gridGap] for the window at hand: the phone shell sizes its own from the shorter side. */
+internal fun gridGap(columns: Int, screenW: Dp, screenH: Dp): Dp =
+    if (ProductTraits.isPhone) PhoneLayout.iconGap(screenW, screenH, columns) else gridGap(columns)
+
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
+
+/** [restTileWidth] for the window at hand, which the phone measures with both sides. */
+internal fun restTileWidth(screenW: Dp, screenH: Dp, columns: Int): Dp {
+    if (ProductTraits.isPhone) return PhoneLayout.iconSize(screenW, screenH, columns)
+    return restTileWidth(screenW, columns)
+}
+
+/**
+ * A row's app count on the screen at hand. TV keeps the user's setting; the phone shell derives
+ * it from the window width (3–4 on phones, 5–6 on tablets).
+ */
+@Composable
+internal fun homeGridColumns(): Int =
+    if (ProductTraits.isPhone) PhoneLayout.homeColumns(phoneWindowSize().first)
+    else AerialSettings.homeColumns
 
 private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, largeClock: Boolean, clockRight: Boolean) {
     val margin = GridMargin
@@ -228,6 +257,8 @@ fun HomeScreen(
     val apps = vm.apps
     val overlay = vm.overlay
     val moving = vm.movingKey
+    // Kids mode's lock covers Home: nothing under it takes focus.
+    val kidsLock = if (Restricted.active) Restricted.lock else null
     val reduced = LocalReducedMotion.current
     val density = LocalDensity.current
     val now by rememberNow()
@@ -370,7 +401,15 @@ fun HomeScreen(
         if (TopShelfContent.cardsFor(key).isEmpty()) return@LaunchedEffect
         shelfHost.shelf.focus(shelfHost.shelfAppFor(appContext, key), focusedIndex)
     }
-    val gridEnabled = overlay == Overlay.None
+    val gridEnabled = overlay == Overlay.None && kidsLock == null
+
+    // A policy child session owns Home's wallpaper (its film and poster) for the length of the
+    // session. This hook is null for parent Home, study mode, parent override and policy-off Home.
+    val policyWallpaper = LocalPolicyHomeWallpaper.current
+    val policyActive = policyWallpaper != null
+    // Every child desktop names the focused app. In an active session and in Study mode this is
+    // true; parent Home and policy-off Home keep Aerial's own name behavior.
+    val policyFocusNames = LocalPolicyFocusNames.current
 
     val filmCover = remember { Animatable(0f) }
     val liveFilm = remember { LiveFilm() }
@@ -525,6 +564,8 @@ fun HomeScreen(
                         true
                     }
                     NativeKeyEvent.KEYCODE_SETTINGS -> {
+                        // Kids and Elders mode keeps the settings shut, as Control Center does.
+                        if (kidsLock != null || Restricted.active) return@onPreviewKeyEvent true
                         vm.whenUnlocked {
                             LaunchFallback.arm(SystemProbe.settingsFallbacks(appContext))
                             onOpen(SystemProbe.settingsIntent(appContext))
@@ -532,7 +573,12 @@ fun HomeScreen(
                         true
                     }
                     NativeKeyEvent.KEYCODE_TV_INPUT -> {
-                        if (firmwareInputPanel) return@onPreviewKeyEvent false
+                        // Kids and Elders mode switches only to the inputs it shows, as tiles.
+                        if (Restricted.active && !firmwareInputPanel) return@onPreviewKeyEvent true
+                        if (firmwareInputPanel) {
+                            return@onPreviewKeyEvent !PolicyModeCoordinator.sourceEntriesAllowed()
+                        }
+                        if (!PolicyModeCoordinator.sourceEntriesAllowed()) return@onPreviewKeyEvent true
                         vm.overlay = Overlay.ControlCenter(CcPage.Inputs)
                         true
                     }
@@ -604,13 +650,14 @@ fun HomeScreen(
         LaunchedEffect(previewActive) {
             filmCover.snapTo(0f)
         }
-        val filmMoves = vm.filmFront && !vm.screenOff && overlay == Overlay.None && !vm.screensaverVisible && !pastShelf &&
-            !inGrid && moving == null
+        val filmMoves = !policyActive && vm.filmFront && !vm.screenOff && overlay == Overlay.None && !vm.screensaverVisible &&
+            !pastShelf && !inGrid && moving == null
         val sourceInput = Wallpapers.sourceInput
             ?: if (previewActive) apps.getOrNull(focusedIndex)?.source?.id else null
         val filmStandsIn = overlay == Overlay.None || overlay is Overlay.ControlCenter || overlay is Overlay.Wallpaper ||
-            (overlay is Overlay.AppMenu && overlay.inFolder == null)
+            overlay is Overlay.About || (overlay is Overlay.AppMenu && overlay.inFolder == null)
         when {
+            policyActive -> policyWallpaper?.let { PolicyHomeFilm(it, active = !vm.screensaverVisible) }
             !previewActive && (focusBg == null || shelfCardsData) && Wallpapers.selectedId == Wallpapers.LIVE -> LiveWallpaper(
                 moving = filmMoves && focusedRow == 0,
                 keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
@@ -854,7 +901,8 @@ fun HomeScreen(
             LaunchedEffect(clip) { Wallpapers.showClipGlass(clip) }
             val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
             HomeBackground(
-                backdrop = if (isDockApp && !shelfCardsData) focusBgShown ?: (Wallpapers.backdrop ?: ambientApp?.art?.backdrop)
+                backdrop = if (policyActive) policyWallpaper?.image
+                    else if (isDockApp && !shelfCardsData) focusBgShown ?: (Wallpapers.backdrop ?: ambientApp?.art?.backdrop)
                     else Wallpapers.backdrop ?: ambientApp?.art?.backdrop,
                 middle = if (Wallpapers.moves()) { {} } else { {
                     val shelfPlateTop = if (AerialSettings.homePlate) metrics.topRowY - PlatePadV else metrics.topRowY - 8.dp
@@ -903,24 +951,25 @@ fun HomeScreen(
                         )
                     }
                 },
-                frosted = if (isDockApp && !shelfCardsData) focusBgFrostedShown ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }
+                frosted = if (policyActive) policyWallpaper?.frosted
+                    else if (isDockApp && !shelfCardsData) focusBgFrostedShown ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }
                     else Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
                 plate = plate,
                 scroll = { scroll.value },
                 plateSlide = { dockSlide },
                 collapse = collapsePx,
-                cover = { maxOf(filmCover.value, trailerCover) },
-                shadeMoving = sourceInput != null,
-                filmStopped = { filmStopped },
-                toSaver = { toSaver.value },
-                filmGlass = (Wallpapers.filmFrost ?: Wallpapers.frosted).takeIf { Wallpapers.moves() && Wallpapers.backdrop != null },
+                cover = if (policyActive) ({ policyWallpaper?.cover?.invoke() ?: 0f }) else ({ maxOf(filmCover.value, trailerCover) }),
+                shadeMoving = !policyActive && sourceInput != null,
+                filmStopped = if (policyActive) ({ 0f }) else ({ filmStopped }),
+                toSaver = if (policyActive) ({ 0f }) else ({ toSaver.value }),
+                filmGlass = if (policyActive) null else (Wallpapers.filmFrost ?: Wallpapers.frosted).takeIf { Wallpapers.moves() && Wallpapers.backdrop != null },
                 lift = { lift },
-                wallpaper = when {
+                wallpaper = if (policyActive) "policy:child" else when {
                     isDockApp && focusBgShown != null && !shelfCardsData -> "appbg:$focusedKey"
                     else -> Wallpapers.selectedId
                 },
-                glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
-                gridGlass = clipGlass,
+                glassAwaitsStop = !policyActive && Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
+                gridGlass = if (policyActive) null else clipGlass,
             )
 
             if (heroVisible) {
@@ -999,6 +1048,7 @@ fun HomeScreen(
                             enabled = gridEnabled,
                             moving = moving == app.key,
                             opacity = { 1f - saverFade() },
+                            nameAlways = policyFocusNames,
                             onFocused = {
                                 focusedKey = app.key
                                 lastFocusedIndex = index
@@ -1033,7 +1083,7 @@ fun HomeScreen(
                             onLongPress = { bounds ->
                                 // The weather tile gets the same menu as a real app;
                                 // the rows that need a real package are hidden in AppMenu.
-                                if (moving == null) {
+                                if (moving == null && !Restricted.active) {
                                     focusAfterOverlay = app.key
                                     indexAfterOverlay = index
                                     vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero)
@@ -1220,7 +1270,9 @@ fun HomeScreen(
                 else if (app.key == STORE_TILE_KEY) vm.overlay = Overlay.QuickStore
                 else onLaunch(app, bounds)
             },
-            onLongPress = { app, bounds -> vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero, inFolder = openFolder) },
+            onLongPress = { app, bounds ->
+                if (!Restricted.active) vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero, inFolder = openFolder)
+            },
             movingKey = moving,
             onMove = { key, target -> vm.moveInFolder(key, target) },
             onEndMove = { vm.endMove() },
@@ -1314,6 +1366,32 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
         )
 
+        KidsSetupSheet(
+            visible = overlay is Overlay.Kids,
+            candidates = vm.kidsCandidates,
+            onStart = {
+                if (!Restricted.enabled) Restricted.chooseEnabled(true)
+                Restricted.start()
+                vm.overlay = Overlay.None
+                vm.homeResetPending = true
+                KidsWatch.poke()
+            },
+            onDismiss = { vm.overlay = Overlay.Wallpaper() },
+        )
+
+        // Locked mid-panel (the day's time ran out with Control Center open): the lock is all there is.
+        LaunchedEffect(kidsLock != null) {
+            if (kidsLock != null) {
+                if (vm.overlay !is Overlay.Pin) vm.overlay = Overlay.None
+            }
+        }
+        KidsLockScreen(
+            lock = kidsLock,
+            pinOpen = overlay is Overlay.Pin,
+            onParent = { right -> vm.overlay = Overlay.Pin(PinMode.Unlock) { vm.overlay = Overlay.None; right() } },
+            onLeave = { Restricted.suspend(); KidsWatch.poke() },
+        )
+
         WallpaperSheet(
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
@@ -1328,10 +1406,18 @@ fun HomeScreen(
             },
             onPin = { on ->
                 if (on) vm.overlay = Overlay.Pin(PinMode.Create) { vm.overlay = Overlay.Wallpaper() }
-                else vm.whenUnlocked { AerialSettings.choosePin(null); vm.overlay = Overlay.Wallpaper() }
+                // Kids mode cannot be left without a PIN: it goes with it.
+                else vm.whenUnlocked { AerialSettings.choosePin(null); Restricted.chooseEnabled(false); vm.overlay = Overlay.Wallpaper() }
             },
+            onKids = vm::setUpKidsMode,
             homeStatus = vm.homeStatus,
             onUpdate = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
+        )
+
+        // From Personalize; Back returns to the sheet it was opened from.
+        AboutSheet(
+            visible = overlay is Overlay.About,
+            onDismiss = { vm.overlay = Overlay.Wallpaper() },
         )
 
         QuickStoreDialog(

@@ -46,6 +46,8 @@ fun FolderView(
     tileH: Dp,
     gap: Dp,
     columns: Int,
+    /** Side padding; Home passes its own margin so a phone folder keeps the same row width. */
+    margin: Dp = 56.dp,
     onLaunch: (AppEntry, Rect?) -> Unit,
     onLongPress: (AppEntry, Rect?) -> Unit,
     movingKey: String? = null,
@@ -81,7 +83,7 @@ fun FolderView(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 56.dp, end = 56.dp, top = 56.dp, bottom = 48.dp),
+        .padding(start = margin, end = margin, top = 56.dp, bottom = 48.dp),
             ) {
                 BasicText(
                     shownName, style = Type.LargeTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,

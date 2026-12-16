@@ -37,7 +37,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.ComposeView
@@ -78,6 +83,19 @@ import com.acplus.tv.update.SelfCompile
 import com.acplus.tv.update.Updates
 import com.acplus.tv.ui.components.UhdCanvas
 import com.acplus.tv.settings.AerialSettings
+import com.acplus.tv.guard.KidsWatch
+import com.acplus.tv.policy.PolicyModeCoordinator
+import com.acplus.tv.policy.PolicyProduct
+import com.acplus.tv.settings.Restricted
+import com.acplus.tv.ui.control.GuardStatusPrompt
+import com.acplus.tv.ui.policy.PolicyHomeGate
+import com.acplus.tv.ui.policy.PolicyParentCenter
+import com.acplus.tv.apps.SOURCE_KEY_PREFIX
+import com.planyourtv.policy.GuardStatus
+import com.planyourtv.policy.PolicyMode
+import com.planyourtv.policy.SessionStartResult
+import com.planyourtv.policy.SessionState
+import com.planyourtv.runtime.LockLaunchPermit
 import com.acplus.tv.wallpaper.PhoneServer
 import com.acplus.tv.wallpaper.Wallpapers
 import com.acplus.tv.wallpaper.Aerials
@@ -258,6 +276,8 @@ class MainActivity : ComponentActivity() {
         SourceLooks.init(this)
         AppNames.init(this)
         AerialSettings.init(this)
+        Restricted.init(this)
+        KidsWatch.start(this)
         SystemProbe.noteXgimiFirmware(this)
         TileArtFactory.useCanvasDensity(canvasDensity(resources.displayMetrics) * uhd)
         Sounds.init(this)
@@ -278,21 +298,65 @@ class MainActivity : ComponentActivity() {
         FrameStats.attach(window)
         logWindow()
 
+        PolicyProduct.install(this)
         val home: @Composable () -> Unit = {
             val canvas = Density(
                 density = canvasDensity(resources.displayMetrics),
                 fontScale = LocalDensity.current.fontScale,
             )
+            val policyState = PolicyModeCoordinator.state.collectAsState().value
+            val parentCenterVisible = PolicyProduct.parentCenterVisible.collectAsState().value
+            val showHome = policyState.loaded &&
+                (policyState.mode == PolicyMode.NONE ||
+                    policyState.guardState == GuardStatus.STUDY_MODE ||
+                    !(policyState.guardState == GuardStatus.ENFORCING &&
+                        policyState.sessionState != SessionState.ACTIVE))
+            val childRestricted = policyState.loaded &&
+                policyState.mode != PolicyMode.NONE &&
+                policyState.guardState != GuardStatus.PARENT_OVERRIDE
+            val canManageApps: () -> Boolean = {
+                if (PolicyModeCoordinator.mode == PolicyMode.LOCAL) {
+                    PolicyModeCoordinator.appManagementAllowed()
+                } else {
+                    !childRestricted
+                }
+            }
+            LaunchedEffect(showHome) {
+                if (showHome) vm.homeResetPending = true
+            }
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalDensity provides canvas) {
-                HomeScreen(
-                    vm = vm,
-                    onLaunch = ::launch,
-                    onOpen = ::open,
-                    onAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", it, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                    onUninstall = { open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", it, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                    // One at a time, and dropped by the next key or touch (see dispatchKeyEvent).
-                    onStartScreensaver = { idleHandler.removeCallbacks(startAsked); idleHandler.postDelayed(startAsked, 150) },
-                )
+                Box(Modifier.fillMaxSize()) {
+                    PolicyHomeGate(policyState, vm, ::launch) {
+                        HomeScreen(
+                            vm = vm,
+                            onLaunch = ::launch,
+                            onOpen = ::open,
+                            onAppInfo = {
+                                if (canManageApps()) {
+                                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", it, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                            onUninstall = {
+                                if (canManageApps()) {
+                                    open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", it, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                            // One at a time, and dropped by the next key or touch (see dispatchKeyEvent).
+                            onStartScreensaver = { idleHandler.removeCallbacks(startAsked); idleHandler.postDelayed(startAsked, 150) },
+                        )
+                    }
+                    if (parentCenterVisible) {
+                        PolicyParentCenter(onClose = PolicyProduct::closeParentSettings)
+                    }
+                    if (vm.showGuardStatusPrompt && showHome && !childRestricted && !parentCenterVisible &&
+                        vm.overlay == Overlay.None && !vm.screensaverVisible
+                    ) {
+                        GuardStatusPrompt(
+                            onOpenStatus = vm::openGuardStatusCheck,
+                            onDismiss = vm::dismissGuardStatusPrompt,
+                        )
+                    }
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= 29 && uhd > 1f) {
@@ -439,6 +503,10 @@ class MainActivity : ComponentActivity() {
         val id = AerialSettings.bootSource
         val pkg = AerialSettings.bootApp
         if (id == null && pkg == null) return
+        if (PolicyModeCoordinator.isLockScreen()) return
+        if (pkg != null && PolicyModeCoordinator.shouldBlock(this, pkg)) return
+        if (id != null && !PolicyModeCoordinator.allowsSourceEntry(id)) return
+        if (Restricted.active && (pkg ?: (SOURCE_KEY_PREFIX + id)) !in Restricted.allowed) return
         if (!again && SystemClock.elapsedRealtime() - bootSourceOpenedAt < 15_000) return
         if (!again && !BootOpen.due(this)) {
             DiagLog.i("$reason: already opened ${id ?: pkg} since the TV came on")
@@ -616,6 +684,7 @@ class MainActivity : ComponentActivity() {
         if (args?.contains("report") == true) {
             writer.print(Diagnostics.report(this))
         } else {
+            writer.println(KidsWatch.diagnosticState())
             writer.println(HomeGuardService.diagnosticState())
             DiagLog.dump(writer)
         }
@@ -623,6 +692,8 @@ class MainActivity : ComponentActivity() {
 
 
     private val idleHandler = Handler(Looper.getMainLooper())
+    private val studyLaunchHandler = Handler(Looper.getMainLooper())
+    private var studyLaunchCheck: Runnable? = null
     private val showScreensaver = Runnable { if (vm.resumed) startScreensaver(asked = false) }
     /** Back on the top row, 150 ms after its lift. */
     private val startAsked = Runnable { if (vm.resumed) startScreensaver(asked = true) }
@@ -646,6 +717,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startScreensaver(asked: Boolean) {
         AerialSettings.relock()
+        Restricted.rearm()
         if (Wallpapers.screensaver == ScreensaverMode.System) {
             if (asked && !SystemScreensaver.startFirmware(this)) DiagLog.i("no system screensaver to start")
             return
@@ -817,6 +889,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == Intent.ACTION_MAIN) {
+            if (PolicyProduct.parentCenterVisible.value) PolicyProduct.closeParentSettings()
             if (vm.resumed && !pausedWhileAwake) Sounds.back()
             vm.onHomePressed(resetFocus = !openedAppSinceHome)
             openedAppSinceHome = false
@@ -831,6 +904,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startWork() {
         DiagLog.i("onStart")
+        PolicyProduct.install(this)
         SelfCompile.onHomeStarted(this)
         val appCtx = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
@@ -890,6 +964,10 @@ class MainActivity : ComponentActivity() {
         }
         restartIdleTimer()
         GuardSetup.setHomeInFront(this, true)
+        LockLaunchPermit.clearForeground()
+        PolicyModeCoordinator.onForegroundChanged(packageName)
+        PolicyModeCoordinator.pauseStudyRound("AERIAL_RESUMED")
+        KidsWatch.homeInFront = true
         HomeGuardService.onAerialResumed()
         Updates.onHomeResumed()
         Weather.refreshOnResume()
@@ -927,9 +1005,11 @@ class MainActivity : ComponentActivity() {
         if (locked) return
         vm.resumed = false
         DiagLog.i("onPause")
+        cancelStudyLaunchCheck()
         pausedWhileAwake = !vm.screenOff && getSystemService<PowerManager>()?.isInteractive != false
         leftForAnApp = openedAppSinceHome
         GuardSetup.setHomeInFront(this, false)
+        KidsWatch.homeInFront = false
         Updates.onHomePaused()
         if (HomeGuardService.onAerialPaused()) {
             vm.homeBounce = true
@@ -950,14 +1030,37 @@ class MainActivity : ComponentActivity() {
         idleHandler.removeCallbacks(endHomeBounce)
         vm.homeBounce = false
         AerialSettings.relock()
+        Restricted.rearm()
         unregisterReceiver(packageReceiver)
         unregisterReceiver(volumeReceiver)
         runCatching { getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(networkCallback) }
     }
 
     private fun launch(app: AppEntry, bounds: Rect?) {
+        val studyFromLock = LockLaunchPermit.consume(app.packageName)
+        if (studyFromLock) armStudyLaunchCheck()
+        if (PolicyModeCoordinator.isLockScreen() && !studyFromLock) return
+        val policyState = PolicyModeCoordinator.state.value
+        val studyTile = policyState.guardState == GuardStatus.STUDY_MODE &&
+            app.packageName in policyState.studyPackages
+        if (studyTile && PolicyModeCoordinator.startStudyFromStudyMode(app.packageName) != SessionStartResult.Started) {
+            return
+        }
+        if (Restricted.active && (app.key !in Restricted.allowed || Restricted.lock != null)) {
+            DiagLog.i("kids: ${app.key} not opened")
+            return
+        }
         if (AerialSettings.locked && SystemProbe.isSettingsApp(this, app.packageName)) {
             vm.whenUnlocked { launch(app, bounds) }
+            return
+        }
+        val source = app.source
+        if (source != null) {
+            if (!PolicyModeCoordinator.allowsSourceEntry(source.id)) {
+                DiagLog.i("source: ${app.key} is hidden by the parent source-entry switch")
+                return
+            }
+        } else if (PolicyModeCoordinator.shouldBlock(this, app.packageName)) {
             return
         }
         openedAppSinceHome = true
@@ -1022,6 +1125,22 @@ class MainActivity : ComponentActivity() {
         }.isSuccess
     }
 
+    /** The study app has to cover Aerial; if it did not, the round must not keep counting. */
+    private fun armStudyLaunchCheck() {
+        cancelStudyLaunchCheck()
+        val check = Runnable {
+            studyLaunchCheck = null
+            if (vm.resumed) PolicyModeCoordinator.pauseStudyRound("LAUNCH_FAILED")
+        }
+        studyLaunchCheck = check
+        studyLaunchHandler.postDelayed(check, STUDY_LAUNCH_CHECK_MS)
+    }
+
+    private fun cancelStudyLaunchCheck() {
+        studyLaunchCheck?.let { studyLaunchHandler.removeCallbacks(it) }
+        studyLaunchCheck = null
+    }
+
     private fun open(intent: Intent) {
         FilmAfterInput.noteOpened(this, intent)
         if (HisiliconTpvSources.open(this, intent)) return
@@ -1059,6 +1178,8 @@ class MainActivity : ComponentActivity() {
         @JvmField @Volatile var suppressNextResumeBack = false
 
         private const val HOME_BOUNCE_MS = 500L
+
+        private const val STUDY_LAUNCH_CHECK_MS = 5_000L
 
         private const val FALLBACK_FOCUS_MS = 400L
 

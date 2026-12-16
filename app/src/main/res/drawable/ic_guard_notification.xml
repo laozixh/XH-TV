@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone guard's status notification. The system tints the alpha channel, so it is a
+     single-color shield with no background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2 L20,6 V11 C20,16.1 16.6,20.7 12,22 C7.4,20.7 4,16.1 4,11 V6 Z M12,4.2 L6,7.5 V11 C6,15 8.6,18.7 12,19.9 C15.4,18.7 18,15 18,11 V7.5 Z" />
+</vector>

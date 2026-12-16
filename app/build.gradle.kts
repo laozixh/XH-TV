@@ -37,6 +37,36 @@ android {
         // see system/DiagLog.kt.
         val diag = project.hasProperty("diag")
         buildConfigField("boolean", "DIAG", diag.toString())
+        buildConfigField("boolean", "DEBUG_LOGS", "false")
+        // Cloud/remote management and the cloud wallpaper library are off by default so a plain
+        // build runs entirely on the device. Point the app at a backend at build time, e.g.:
+        //   ./gradlew assembleDebug -PtvApiBase=https://your.host \
+        //       -PtvMediaCatalogUrl=https://your.host/api/media/catalog \
+        //       -PtvMediaCatalogPortraitUrl=... -PtvAudioCatalogUrl=...
+        // The cloud wallpaper library (media/audio catalogs) stays available whenever a catalog
+        // URL is configured, even when the remote-management backend is not.
+        val tvApiBase = (project.findProperty("tvApiBase") as String?)?.trim().orEmpty()
+        val tvQbPort = (project.findProperty("tvQbPort") as String?)?.toIntOrNull() ?: 8091
+        val tvMediaCatalogUrl = (project.findProperty("tvMediaCatalogUrl") as String?)?.trim().orEmpty()
+        val tvMediaCatalogPortraitUrl = (project.findProperty("tvMediaCatalogPortraitUrl") as String?)?.trim().orEmpty()
+        val tvAudioCatalogUrl = (project.findProperty("tvAudioCatalogUrl") as String?)?.trim().orEmpty()
+        val tvMqttUrl = (project.findProperty("tvMqttUrl") as String?)?.trim().orEmpty()
+        val tvMqttTopicPrefix = (project.findProperty("tvMqttTopicPrefix") as String?)?.trim().orEmpty()
+        val tvMqttClientPrefix = (project.findProperty("tvMqttClientPrefix") as String?)?.trim().orEmpty().ifEmpty { "tv-app-" }
+        val tvOfficialBuild = (project.findProperty("tvOfficialBuild") as String?)?.toBoolean() ?: false
+        val tvAppRecordNumber = (project.findProperty("tvAppRecordNumber") as String?)?.trim().orEmpty()
+        buildConfigField("String", "TV_API_BASE", "\"$tvApiBase\"")
+        buildConfigField("int", "TV_QB_PORT", tvQbPort.toString())
+        buildConfigField("String", "TV_MEDIA_CATALOG_URL", "\"$tvMediaCatalogUrl\"")
+        buildConfigField("String", "TV_MEDIA_CATALOG_PORTRAIT_URL", "\"$tvMediaCatalogPortraitUrl\"")
+        buildConfigField("String", "TV_AUDIO_CATALOG_URL", "\"$tvAudioCatalogUrl\"")
+        buildConfigField("boolean", "CLOUD_ENABLED", tvApiBase.isNotBlank().toString())
+        buildConfigField("String", "TV_MQTT_URL", "\"$tvMqttUrl\"")
+        buildConfigField("String", "TV_MQTT_TOPIC_PREFIX", "\"$tvMqttTopicPrefix\"")
+        buildConfigField("String", "TV_MQTT_CLIENT_PREFIX", "\"$tvMqttClientPrefix\"")
+        buildConfigField("boolean", "OFFICIAL_BUILD", tvOfficialBuild.toString())
+        buildConfigField("String", "APP_RECORD_NUMBER", "\"$tvAppRecordNumber\"")
+        buildConfigField("boolean", "PHONE_SHELL", "false")
         if (diag) versionNameSuffix = "-diag"
         if (project.hasProperty("testPkg")) {
             applicationIdSuffix = ".test"
@@ -89,7 +119,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("aerial")
-                ?: error("缺少正式签名：local/signing.properties 不存在")
+                ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -115,6 +145,11 @@ android {
             "org/bouncycastle/x509/**",
         )
     }
+    // ExoPlayer seeks inside the bundled quiz intro; a compressed asset cannot be opened
+    // as a random-access MP4 on Android 5/6.
+    androidResources {
+        noCompress += "mp4"
+    }
 }
 
 kotlin {
@@ -122,8 +157,15 @@ kotlin {
 }
 
 dependencies {
+    // Product policy hooks. The modules are no-ops until a policy is installed.
+    implementation(project(":policy"))
+    implementation(project(":policy-runtime"))
+    implementation(project(":policy-quiz"))
+    implementation(project(":policy-web"))
+    implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("org.json:json:20231013")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Compose 1.9.5, the last release that runs on Android 5.0 (1.10 raised minSdk to 23).
     val composeBom = platform("androidx.compose:compose-bom:2025.11.01")

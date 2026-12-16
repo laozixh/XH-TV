@@ -12,7 +12,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-
+/** Main-thread update checks; only failed checks get a foreground retry timer (#912). */
 internal class UpdateCheck(
     private val scope: CoroutineScope,
     private val lastSuccess: () -> Long,
@@ -34,13 +34,17 @@ internal class UpdateCheck(
     private class InvalidVersionResponse : IOException()
     private val retry = Runnable { check(source = "retry") }
     private var active = false
-    private var checking = false
-    private var failures = 0
+    @Volatile private var checking = false
+    @Volatile private var failures = 0
     private var retryAt: Long? = null
     private var attemptedAt: Long? = null
     private var attemptedElapsed = 0L
     private var result = "not checked in this process"
     @Volatile var diagnostics = "not checked in this process"; private set
+
+    /** Read by the web snapshot; the last failure stands until a later check succeeds. */
+    val checkingNow: Boolean get() = checking
+    val failed: Boolean get() = failures > 0
 
     @MainThread
     fun setActive(value: Boolean) {
@@ -65,8 +69,8 @@ internal class UpdateCheck(
         if (!force) {
             if (failures > 0) {
                 if (networkCameUp) {
-
-
+                    // Coalesce callbacks without postponing an already due retry or hammering a
+                    // failing endpoint when firmware repeatedly reports the same network.
                     val soon = maxOf(now + NETWORK_SETTLE_MS, attemptedElapsed + NETWORK_MIN_INTERVAL_MS)
                     retryAt = minOf(retryAt ?: soon, soon)
                     scheduleRetry()
@@ -81,7 +85,7 @@ internal class UpdateCheck(
             } else {
                 val checked = lastSuccess()
                 val age = wallTime() - checked
-
+                // A clock set backwards must not suppress checks indefinitely.
                 if (checked > 0 && age >= 0 && age < maxAgeMs) {
                     record("$source skipped: fresh")
                     return
@@ -108,7 +112,7 @@ internal class UpdateCheck(
                 val delay = RETRY_DELAYS[failures.coerceAtMost(RETRY_DELAYS.lastIndex)]
                 failures = (failures + 1).coerceAtMost(RETRY_DELAYS.size)
                 retryAt = elapsedTime() + delay
-
+                // Exception messages can contain network addresses; report types, not payloads.
                 result = if (e is InvalidVersionResponse) "failed invalid version response"
                 else "failed ${e.javaClass.simpleName}" + (e.cause?.let { "/${it.javaClass.simpleName}" } ?: "")
             } finally {

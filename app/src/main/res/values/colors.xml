@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="up_background">#FFF2F2F5</color>
+    <color name="up_card">#FFFFFFFF</color>
+    <color name="up_text_primary">#FF1A1A1A</color>
+    <color name="up_text_secondary">#FF7A7A7A</color>
+    <color name="up_accent">#FF0A84FF</color>
+    <color name="up_danger">#FFD93A2B</color>
+    <color name="up_success">#FF1E8E3E</color>
+    <color name="up_warning">#FFB26A00</color>
+    <color name="up_divider">#FFE5E5EA</color>
+    <color name="up_system_bar_dark">#FF1A1A1A</color>
+    <color name="up_switch_track_on">#FF30D158</color>
+    <color name="up_switch_track_off">#FFD8D8DE</color>
+    <color name="up_switch_knob">#FFFFFFFF</color>
+</resources>

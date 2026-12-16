@@ -53,6 +53,7 @@ enum class ScreensaverMode(val key: String) {
 
 object Wallpapers {
     private const val TAG = "AerialWallpaper"
+    const val LATEST_DAILY = "daily:latest"
     private const val POSTER_W = 960
     private const val POSTER_H = 540
     const val AUTO = "auto"

@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import com.acplus.tv.MainActivity
 import com.acplus.tv.dream.AerialDream
+import com.acplus.tv.policy.PolicyCountdownOverlay
 import com.acplus.tv.settings.AerialSettings
 import com.acplus.tv.system.BootOpen
 import com.acplus.tv.system.CecSwitch
@@ -95,6 +96,43 @@ class HomeGuardService : AccessibilityService() {
     @Volatile private var lastWindow: Pair<String, String>? = null
 
     private val handler = Handler(Looper.getMainLooper())
+
+    private var bannerView: android.view.View? = null
+    private val removeBanner = Runnable {
+        bannerView?.let { v -> runCatching { getSystemService<android.view.WindowManager>()?.removeView(v) } }
+        bannerView = null
+    }
+
+    private fun banner(text: String) {
+        val wm = getSystemService<android.view.WindowManager>() ?: return
+        handler.removeCallbacks(removeBanner)
+        removeBanner.run()
+        // Sized on Aerial's 960 x 540 canvas, as Home's own notice.
+        val dp = resources.displayMetrics.widthPixels / 960f
+        val view = android.widget.TextView(this).apply {
+            this.text = text
+            setTextColor(android.graphics.Color.WHITE)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 17 * dp)
+            setPadding((22 * dp).toInt(), (12 * dp).toInt(), (22 * dp).toInt(), (12 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xE61C1C1E.toInt())
+                cornerRadius = 22 * dp
+            }
+        }
+        @Suppress("InlinedApi")
+        val lp = android.view.WindowManager.LayoutParams(
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT, android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+            android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            android.graphics.PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+            y = (28 * dp).toInt()
+        }
+        runCatching { wm.addView(view, lp); bannerView = view }.onFailure { Log.w(TAG, "could not show a banner", it) }
+        handler.postDelayed(removeBanner, BANNER_MS)
+    }
 
     /** When the screen last lit, for take-overs that are really a wake (issue #111). */
     private var screenOnAt = Long.MIN_VALUE / 2
@@ -3178,6 +3216,54 @@ class HomeGuardService : AccessibilityService() {
 
         val isRunning: Boolean get() = instance != null
 
+        /**
+         * One BACK press for PolicyPanelRefresh. On an idle TV it is the input that dismisses the
+         * standby; the lock screen's own BackHandler consumes it, so nothing on screen changes.
+         */
+        fun nudgePanel(): Boolean =
+            instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
+
+        /** Brings Aerial's Home to the front as Home does; false while the guard is not running. */
+        fun bringAerialBack(): Boolean {
+            val s = instance ?: return false
+            s.handler.post { s.goHome() }
+            return true
+        }
+
+        /**
+         * Puts the TV to sleep as its power key does, for the phone page's "Turn Off the TV"
+         * (issue #1615) and the Standby screensaver (#1436). GLOBAL_ACTION_LOCK_SCREEN has the
+         * system call PowerManager.goToSleep and lock (AOSP SystemActionPerformer.lockScreen); what
+         * sleep means is the firmware's: standby on most TVs, after which the power key, not any
+         * key, wakes it. Not tried on the TVs at hand: nothing could wake them again from afar.
+         * False where it cannot be done ([canSleep]).
+         */
+        fun sleep(why: String): Boolean {
+            val s = instance ?: return false
+            if (Build.VERSION.SDK_INT < 28) return false
+            DiagLog.i("sleep asked ($why)")
+            s.handler.post {
+                val done = s.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+                DiagLog.i("sleep: lock screen action ${if (done) "taken" else "refused"}")
+            }
+            return true
+        }
+
+        /**
+         * A line at the top of the screen over whatever app is in front (Kids mode's warnings),
+         * drawn as the accessibility service's own overlay: no other permission is needed. False
+         * where it cannot be (no guard, Android 5.0).
+         */
+        fun showBanner(text: String): Boolean {
+            val s = instance ?: return false
+            if (Build.VERSION.SDK_INT < 22) return false
+            s.handler.post { s.banner(text) }
+            return true
+        }
+
+        /** Product overlay hook: whether Aerial is the resumed window. */
+        fun isAerialResumed(): Boolean = aerialResumed
+
         fun diagnosticState(): String {
             val s = instance ?: return "Home Guard bound=false resumed=$aerialResumed"
             val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
@@ -3332,6 +3418,7 @@ class HomeGuardService : AccessibilityService() {
 
         /** Called when Aerial comes back to the front: the stock launcher is fair game again. */
         fun onAerialResumed() {
+            PolicyCountdownOverlay.setAerialVisible(true)
             aerialResumed = true
             aerialResumedAt = SystemClock.uptimeMillis()
             val s = instance ?: return
@@ -3363,6 +3450,7 @@ class HomeGuardService : AccessibilityService() {
         }
 
         private const val HOME_REMOVED_MS = 800L
+        private const val BANNER_MS = 8_000L
         private val TASK_CENTRE_PACKAGES = setOf("com.xiaomi.mitv.systemui", "com.android.systemui")
 
         /**
@@ -3370,6 +3458,7 @@ class HomeGuardService : AccessibilityService() {
          * True when the pause is only Home's bounce (backOnPause) and Aerial is on its way back.
          */
         fun onAerialPaused(): Boolean {
+            PolicyCountdownOverlay.setAerialVisible(false)
             aerialResumed = false
             aerialPausedAt = SystemClock.uptimeMillis()
             val s = instance ?: return false

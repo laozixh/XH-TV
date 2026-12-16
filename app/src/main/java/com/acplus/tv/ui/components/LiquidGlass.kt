@@ -48,7 +48,13 @@ import com.acplus.tv.ui.theme.Motion
 import com.acplus.tv.wallpaper.Wallpapers
 import kotlin.math.roundToInt
 
-fun Modifier.liquidGlass(corner: Dp, bottomCorners: Boolean = true, seeThroughFilm: Boolean = false): Modifier = composed {
+fun Modifier.liquidGlass(
+    corner: Dp,
+    bottomCorners: Boolean = true,
+    seeThroughFilm: Boolean = false,
+    litRim: Boolean = true,
+    light: Boolean = false,
+): Modifier = composed {
     val solid = Wallpapers.moves() && Wallpapers.filmGlassless && Wallpapers.frosted == null
     val latest = (if (Wallpapers.moves() && Wallpapers.filmGlassless) Wallpapers.filmFrost ?: Wallpapers.frosted else Wallpapers.frosted)
         .takeIf { Wallpapers.backdrop != null }
@@ -79,16 +85,19 @@ fun Modifier.liquidGlass(corner: Dp, bottomCorners: Boolean = true, seeThroughFi
             var drawnRoot = IntSize.Zero
             var drawnT = -1f
             onDrawBehind {
-                if (solid) {
+                if (light) {
+                    drawImage(flat, dstSize = IntSize(w, h), colorFilter = ColorFilter.tint(LightGlass))
+                    drawGlassEdge(size, radius, bottomCorners, litRim)
+                } else if (solid) {
                     drawImage(flat, dstSize = IntSize(w, h), colorFilter = ColorFilter.tint(if (seeThroughFilm) FilmGlass else FilmPanel))
                     if (seeThroughFilm) drawImage(filmSheen, dstSize = IntSize(w, h), filterQuality = FilterQuality.Low)
-                    drawGlassEdge(size, radius, bottomCorners)
+                    drawGlassEdge(size, radius, bottomCorners, litRim)
                 } else if (shader == null || brush == null || root == IntSize.Zero) {
                     drawImage(flat, dstSize = IntSize(w, h), colorFilter = ColorFilter.tint(Palette.Glass))
-                    drawGlassEdge(size, radius, bottomCorners)
+                    drawGlassEdge(size, radius, bottomCorners, litRim)
                 } else if (AerialSettings.lite) {
                     drawImage(flat, dstSize = IntSize(w, h), colorFilter = ColorFilter.tint(liteGlass(frost)))
-                    drawGlassEdge(size, radius, bottomCorners)
+                    drawGlassEdge(size, radius, bottomCorners, litRim)
                 } else {
                     val t = swap()
                     if (drawnAt != at || drawnRoot != root || drawnT != t) {
@@ -109,7 +118,7 @@ fun Modifier.liquidGlass(corner: Dp, bottomCorners: Boolean = true, seeThroughFi
                             } else {
                                 drawRect(brush, colorFilter = PanelTint, blendMode = BlendMode.SrcIn)
                             }
-                            drawGlassEdge(size, radius, bottomCorners)
+                            drawGlassEdge(size, radius, bottomCorners, litRim)
                         }
                     }
                     drawLayer(glass)
@@ -142,15 +151,15 @@ internal fun rememberFrostSwap(frost: ImageBitmap?): Triple<ImageBitmap?, ImageB
 
 private const val FROST_SWAP_MS = 450
 
-private fun DrawScope.drawGlassEdge(size: Size, radius: Float, bottomCorners: Boolean) {
+private fun DrawScope.drawGlassEdge(size: Size, radius: Float, bottomCorners: Boolean, litRim: Boolean) {
     val w = size.width.roundToInt()
     val h = size.height.roundToInt()
     if (w <= 0 || h <= 0) return
-    drawImage(glassEdge(w, h, radius, 1.2.dp.toPx(), bottomCorners), dstSize = IntSize(w, h))
+    drawImage(glassEdge(w, h, radius, 1.2.dp.toPx(), bottomCorners, litRim), dstSize = IntSize(w, h))
 }
 
-fun glassEdge(w: Int, h: Int, radius: Float, rim: Float, bottomCorners: Boolean = true): ImageBitmap =
-    baked(listOf("glass-edge", w, h, radius, rim, bottomCorners)) {
+fun glassEdge(w: Int, h: Int, radius: Float, rim: Float, bottomCorners: Boolean = true, litRim: Boolean = true): ImageBitmap =
+    baked(listOf("glass-edge", w, h, radius, rim, bottomCorners, litRim)) {
         val bitmap = createBitmap(w, h)
         val canvas = android.graphics.Canvas(bitmap)
         val bottom = if (bottomCorners) h.toFloat() else h + radius
@@ -161,19 +170,21 @@ fun glassEdge(w: Int, h: Int, radius: Float, rim: Float, bottomCorners: Boolean 
                 shader = LinearGradient(0f, 0f, 0f, bottom, intArrayOf(white(0.10f), 0), floatArrayOf(0f, 0.5f), Shader.TileMode.CLAMP)
             },
         )
-        canvas.drawPath(
-            smoothRectPath(Rect(rim / 2, rim / 2, w - rim / 2, bottom - rim / 2), radius - rim / 2).asAndroidPath(),
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = rim
-                shader = LinearGradient(
-                    0f, 0f, w.toFloat(), bottom,
-                    intArrayOf(white(0.55f), white(0.10f), white(0.06f), white(0.30f)),
-                    floatArrayOf(0f, 0.35f, 0.7f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            },
-        )
+        if (litRim) {
+            canvas.drawPath(
+                smoothRectPath(Rect(rim / 2, rim / 2, w - rim / 2, bottom - rim / 2), radius - rim / 2).asAndroidPath(),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = rim
+                    shader = LinearGradient(
+                        0f, 0f, w.toFloat(), bottom,
+                        intArrayOf(white(0.55f), white(0.10f), white(0.06f), white(0.30f)),
+                        floatArrayOf(0f, 0.35f, 0.7f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
+        }
         bitmap.frozen().asImageBitmap()
     }
 
@@ -197,6 +208,8 @@ private fun liteGlass(frost: ImageBitmap): Color = synchronized(liteColors) {
 private val liteColors = java.util.WeakHashMap<ImageBitmap, Color>()
 
 private val FilmPanel = Color(0xFF4A4B51)
+
+private val LightGlass = Color(0xE0FFFFFF)
 
 private val FilmGlass = Color(red = 62, green = 63, blue = 69, alpha = 189)
 

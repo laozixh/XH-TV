@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="policy_phone_back">Артқа</string>
+    <string name="policy_phone_refresh">Жаңарту</string>
+    <string name="policy_phone_rail_hint">Жақтағы мәліметті көру үшін жоғарыдағы жолды түртіңіз</string>
+    <string name="policy_phone_remote_locked">Алдымен бала режимін қосыңыз</string>
+    <string name="policy_phone_child_off_body">Бала режимі қосулы кезде бала тек қорғалған қолданбаларды пайдалана алады, ал сіз кодты сканерлеп, құрылғыны телефоннан басқара аласыз.</string>
+    <string name="policy_phone_enable_child">Бала режимін қосу</string>
+    <string name="policy_phone_parent_qr_desc">Ата-ана орталығының QR коды</string>
+    <string name="policy_phone_child_qr_caption">Ата-ана орталығын ашу үшін телефон камерасымен сканерлеңіз</string>
+    <string name="policy_phone_web_hint">Бір Wi-Fi желісінде жұмыс істейді. Мекенжай өзгергенде код автоматты түрде жаңарады.</string>
+    <string name="policy_phone_web_action_network">Телефон мен құрылғының бір Wi-Fi желісінде екенін тексеріңіз</string>
+    <string name="policy_phone_web_action_proxy">Ата-ана орталығының прокси параметрлерін тексеріңіз</string>
+    <string name="policy_phone_web_action_restart">Ата-ана орталығын жауып, қайта ашыңыз</string>
+    <string name="policy_phone_remote_prereq_title">Бала режимі өшірулі</string>
+    <string name="policy_phone_remote_prereq_body">Алдымен бала режимін қосыңыз, содан кейін осы құрылғыны байланыстырып, оны телефоннан басқарыңыз.</string>
+    <string name="policy_phone_bind_intro">Байланыстырғаннан кейін осы құрылғының көру уақыты, қолданбалары мен ережелері телефондағы «Ата-ана қосымшасы» шағын бағдарламасынан басқарылады.</string>
+    <string name="policy_phone_bind_start">Байланыстыруды бастау</string>
+    <string name="policy_phone_mini_qr_desc">Шағын бағдарлама коды</string>
+    <string name="policy_phone_bind_device">Осы құрылғыны байланыстыру</string>
+    <string name="policy_phone_device_qr_desc">Құрылғыны байланыстыру коды</string>
+    <string name="policy_phone_bind_note">Байланыстыру кезінде бетті жаппаңыз; жұптау коды бір рет қана жарамды.</string>
+    <string name="policy_phone_wait_config_body">Телефонда байланыстырылды; бұлттық конфигурация күтілуде. Қолданба автоматты түрде қайталайды.</string>
+    <string name="policy_phone_bound_qr_caption">Құрылғыны кез келген уақытта басқару үшін шағын бағдарламамен сканерлеңіз</string>
+    <string name="policy_phone_garden_title">Ата-ана қосымшасы</string>
+    <string name="policy_phone_garden_desc">Баланың белгілеу қолданбасы. Байланыстырғаннан кейін автоматты түрде жүктеледі; дайын болғанда «Орнату» түймесін түртіңіз.</string>
+    <string name="policy_phone_garden_checking">Соңғы нұсқа тексерілуде…</string>
+    <string name="policy_phone_garden_downloading">Жүктелуде %1$d%%</string>
+    <string name="policy_phone_garden_downloaded">%1$s жүктелді; орнатуға болады</string>
+    <string name="policy_phone_garden_installed">%1$s орнатылды</string>
+    <string name="policy_phone_garden_failed">Жүктеу сәтсіз аяқталды. Қайталап көріңіз.</string>
+    <string name="policy_phone_garden_not_published">Ата-ана қосымшасы бұл ортада әзірге жарияланбаған.</string>
+    <string name="policy_phone_garden_invalid">Нұсқа ақпараты толық емес. Кейінірек қайталап көріңіз.</string>
+    <string name="policy_phone_garden_verify">Жүктелген пакет тексеруден өтпеді. Қайталап көріңіз.</string>
+    <string name="policy_phone_garden_storage">Телефон жады қолжетімсіз. Қайталап көріңіз.</string>
+    <string name="policy_phone_garden_install">Орнату</string>
+    <string name="policy_phone_garden_retry">Қайталау</string>
+    <string name="policy_phone_garden_need_permission">Ата-ана қосымшасы орнату үшін алдымен осы қолданбаға қолданба орнатуға рұқсат беріңіз.</string>
+    <string name="policy_phone_garden_open_settings">Параметрлерді ашу</string>
+    <string name="policy_phone_wait_apply_body">Телефондағы өзгерістер құрылғы келесі синхрондалғанда күшіне енеді.</string>
+    <string name="policy_phone_managed_hint">Құрылғыны байланыстыру коды енді жарамсыз; ойнату тізімдері, ережелер мен шектеулерді шағын бағдарламада өзгертіңіз.</string>
+    <string name="policy_phone_pause_limit">Кідірту шегі</string>
+    <string name="policy_phone_disable_title">Бала режимін өшіру керек пе?</string>
+    <string name="policy_phone_disable_body">Бала құрылғыны шектеусіз пайдалана алады; қажет болса ата-ана орталығынан қайта қосуға болады.</string>
+    <string name="policy_phone_cancel">Болдырмау</string>
+    <string name="policy_phone_disable_confirm">Өшіру</string>
+</resources>

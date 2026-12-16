@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,7 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
@@ -503,12 +505,18 @@ fun ShelfClock(
     now: LocalDateTime,
     modifier: Modifier = Modifier,
     alignEnd: Boolean = false,
+    scale: Float = 1f,
     toSaver: () -> Float = { 0f },
     saving: Boolean = false,
     away: Boolean = false,
     nightTint: Boolean = false,
 ) {
     val drift = heldDrift(saving, now)
+    val dateStyle = if (scale == 1f) Type.ClockDate else Type.ClockDate.copy(fontSize = Type.ClockDate.fontSize * scale)
+    val timeStyle = shelfClockTimeStyle(scale)
+    val detailStyle = if (scale == 1f) Type.ClockDetail else Type.ClockDetail.copy(fontSize = Type.ClockDetail.fontSize * scale)
+    val timeGap = 16.dp * scale
+    val detailGap = 18.dp * scale
     val textColor = if (nightTint) clockTextColor(now) else Palette.Label
     val shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 18f)
     val second = SpanStyle(fontWeight = FontWeight.W500)
@@ -529,15 +537,15 @@ fun ShelfClock(
                 append(dateText(now))
                 if (lunar != null) withStyle(second) { append("  $lunar") }
             },
-            style = Type.ClockDate.copy(color = textColor, shadow = shadow),
-            modifier = aside.capBox(Type.ClockDate.fontSize),
+            style = dateStyle.copy(color = textColor, shadow = shadow),
+            modifier = aside.capBox(dateStyle.fontSize),
         )
         BasicText(
             timeText(now),
-            style = Type.Clock.copy(color = textColor, shadow = shadow),
-            modifier = Modifier.padding(top = 16.dp)
-                .toSaverClock(toSaver, Type.Clock.fontSize, 0.dp, drift)
-                .capBox(Type.Clock.fontSize),
+            style = timeStyle.copy(color = textColor, shadow = shadow),
+            modifier = Modifier.padding(top = timeGap)
+                .toSaverClock(toSaver, timeStyle.fontSize, 0.dp, drift)
+                .capBox(timeStyle.fontSize),
         )
         Weather.now?.takeIf { AerialSettings.showWeather }?.let { w ->
             val place = shortPlace()
@@ -546,14 +554,14 @@ fun ShelfClock(
             if (w.forecast.isEmpty()) {
                 val range = if (w.high != null && w.low != null) stringResource(R.string.weather_high_low, w.high, w.low) else null
                 val detail = listOfNotNull(place, w.conditionText?.takeIf { it.isNotEmpty() } ?: stringResource(kindNameRes(w.kind)), range).joinToString(" · ")
-                Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
-                    GlyphIcon(glyphFor(w), textColor, 18.dp, Modifier.padding(end = 7.dp))
+                Row(aside.padding(top = detailGap).capBox(detailStyle.fontSize), verticalAlignment = Alignment.CenterVertically) {
+                    GlyphIcon(glyphFor(w), textColor, 18.dp * scale, Modifier.padding(end = 7.dp * scale))
                     BasicText(
                         buildAnnotatedString {
                             append(stringResource(R.string.weather_temperature, w.celsius))
                             withStyle(second) { append("  $detail") }
                         },
-                        style = Type.ClockDetail.copy(color = textColor, shadow = shadow),
+                        style = detailStyle.copy(color = textColor, shadow = shadow),
                     )
                 }
             } else {
@@ -561,8 +569,8 @@ fun ShelfClock(
                 val aqi = w.aqi?.substringBeforeLast(' ')?.takeIf { it.isNotEmpty() }
                 val name = w.conditionText?.takeIf { it.isNotEmpty() } ?: stringResource(kindNameRes(w.kind))
                 val detail = listOfNotNull(aqi, range).joinToString(" ")
-                Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
-                    place?.let { BasicText(it, style = Type.ClockDetail.copy(color = textColor, fontWeight = FontWeight.W500, shadow = shadow), modifier = Modifier.padding(end = 7.dp)) }
+                Row(aside.padding(top = detailGap).capBox(detailStyle.fontSize), verticalAlignment = Alignment.CenterVertically) {
+                    place?.let { BasicText(it, style = detailStyle.copy(color = textColor, fontWeight = FontWeight.W500, shadow = shadow), modifier = Modifier.padding(end = 7.dp * scale)) }
                     BasicText(
                         buildAnnotatedString {
                             withStyle(SpanStyle(fontSize = 18.sp)) { append(emojiFor(w)) }
@@ -570,7 +578,7 @@ fun ShelfClock(
                             append(" ${w.celsius}°C")
                             if (detail.isNotEmpty()) withStyle(second) { append(" $detail") }
                         },
-                        style = Type.ClockDetail.copy(color = textColor, shadow = shadow),
+                        style = detailStyle.copy(color = textColor, shadow = shadow),
                     )
                 }
             }
@@ -706,6 +714,19 @@ fun VpnBadge(color: Color, modifier: Modifier = Modifier, fontSize: TextUnit = 1
     )
 }
 
+/**
+ * Product extension point: a composable appended after the settings icon. Aerial supplies only
+ * the slot and the current foreground color; product code owns the badge.
+ */
+val LocalStatusPillTrailing = compositionLocalOf<(@Composable (Color) -> Unit)?> { null }
+
+/**
+ * The large clock's time style at [scale] (see [ShelfClock]). Home and the lock desktop measure
+ * their face anchor with the same style the clock draws, so the face keeps the time's edge.
+ */
+internal fun shelfClockTimeStyle(scale: Float): TextStyle =
+    if (scale == 1f) Type.Clock else Type.Clock.copy(fontSize = Type.Clock.fontSize * scale)
+
 @Composable
 fun StatusPill(
     now: LocalDateTime,
@@ -757,6 +778,8 @@ fun StatusPill(
                 }
             }
             GlyphIcon(Glyph.Switches, fg, 17.dp)
+            // Product hook: guard status and session countdown. Aerial does not know either.
+            LocalStatusPillTrailing.current?.invoke(fg)
         }
     }
 }

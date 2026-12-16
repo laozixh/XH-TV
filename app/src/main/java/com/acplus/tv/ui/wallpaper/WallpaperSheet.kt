@@ -123,6 +123,8 @@ fun WallpaperSheet(
     onHiddenApps: () -> Unit,
     onStartScreensaver: () -> Unit,
     onPin: (on: Boolean) -> Unit,
+    /** Kids and Elders mode's setup (behind the PIN). */
+    onKids: () -> Unit = {},
     homeStatus: HomeStatus,
     onUpdate: () -> Unit,
     onSettled: (Boolean) -> Unit = {},
@@ -348,6 +350,12 @@ fun WallpaperSheet(
                 Group(stringResource(R.string.st_pin_hint)) { note ->
                     SettingRow(R.string.st_pin, null, note, first = true) {
                         PinChoice(onPin)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Group { note ->
+                    SettingRow(R.string.st_kids, stringResource(R.string.st_kids_hint), note, first = true) {
+                        ActionChip(stringResource(R.string.kids_title), Glyph.ChevronRight, onClick = onKids)
                     }
                 }
                 Spacer(Modifier.height(10.dp))

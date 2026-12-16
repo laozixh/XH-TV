@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The optional uninstall protection needs a device-admin receiver so dpm can select it. No
+     policy from this XML is used without the owner step; uninstall blocking is requested at
+     runtime. -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies />
+</device-admin>

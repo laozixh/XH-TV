@@ -39,6 +39,17 @@ object RevivalSync {
     fun ensure(context: Context) {
         // Accounts live in credential storage.
         if (!GuardSetup.isUserUnlocked(context)) return
+        if (com.acplus.tv.owner.OwnerAccounts.isRevivalSuspended(context)) {
+            // The parent removed the account so device-owner setup can run. Once the app really
+            // holds device owner the account no longer blocks anything and is needed again for
+            // the sync framework to revive the guard, so resume without asking.
+            if (isDeviceOwner(context)) {
+                com.acplus.tv.owner.OwnerAccounts.setRevivalSuspended(context, false)
+                Log.i(TAG, "device owner is set; resuming the revival account")
+            } else {
+                return
+            }
+        }
         runCatching {
             // Normally com.acplus.tv; an isolated test build must not share the owner's account.
             val accountType = context.packageName
@@ -52,6 +63,27 @@ object RevivalSync {
             if (!ContentResolver.getSyncAutomatically(account, AUTHORITY)) ContentResolver.setSyncAutomatically(account, AUTHORITY, true)
             if (!ContentResolver.getMasterSyncAutomatically()) Log.w(TAG, "auto-sync is off on this TV; the sync framework cannot revive Aerial")
         }.onFailure { Log.w(TAG, "could not set up the sync revival", it) }
+    }
+
+    /**
+     * Puts the revival account back after the parent removed it for device-owner setup and the
+     * setup is abandoned. The account really existing is verified; failure re-suspends it, so a
+     * later [ensure] cannot pretend the revival path is ready.
+     */
+    fun restoreAccount(context: Context) {
+        com.acplus.tv.owner.OwnerAccounts.setRevivalSuspended(context, false)
+        ensure(context)
+        val present = com.acplus.tv.owner.OwnerAccounts.ownAccounts(context).getOrThrow().isNotEmpty()
+        if (!present) {
+            com.acplus.tv.owner.OwnerAccounts.setRevivalSuspended(context, true)
+            throw IllegalStateException("the revival account was not recreated")
+        }
+        Log.i(TAG, "revival account restored")
+    }
+
+    private fun isDeviceOwner(context: Context): Boolean {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+        return dpm.isDeviceOwnerApp(context.packageName)
     }
 }
 

@@ -1,0 +1,154 @@
+# Voice-assistant package policy: the single source of truth for both the TV app
+# (PolicyAssistant.kt) and the PC provisioning scripts (tools/policy-assistant.sh,
+# tools/windows/policy-assistant.ps1). The same table covers TVs, phones and tablets;
+# phone/tablet rows are applied over USB ADB with --serial.
+#
+# Columns, tab-separated:
+#   brand     lower-case brand globs separated by |; * matches every brand
+#   models    Build.MODEL globs separated by |; * matches every model
+#   sdk_min   first Android API level this row applies to; * = no lower bound
+#   sdk_max   last Android API level this row applies to; * = no upper bound
+#   package   exact package name
+#   role      assistant | voice_ui | speech_core | wake | shared_uid | system
+#   action    disable | uninstall | guard | keep | detect
+#   verified  own | upstream | no
+#   restore   enable | install-existing | guard | manual | none
+#   post      none, or ;-separated setprop:key=value / settings:namespace/key=value
+#   evidence  short provenance token; full notes live in V5 §3.8 and docs/devices/
+#   note      short human note; no tabs
+#
+# Rules enforced by the validator (both in the app test and the script):
+#   - verified=no may only use action=detect or action=keep
+#   - verified writes (disable/uninstall/guard) need verified=own or verified=upstream
+#     and a concrete model pattern, never a bare *; upstream is tied to a tested model
+#   - keep rows never enter the foreground blocklist and are never touched by ADB
+#   - one row per (brand, models, sdk range, package); more specific model patterns win
+#
+# Adding a brand/model: test detect first, record the exact ro.product.model and SDK,
+# then add a row with evidence. Never guess a package name into action=disable.
+# HyperOS / Android 16 refuses `pm disable-user` for system packages; those phone rows
+# use action=uninstall, which the scripts run as `pm uninstall -k --user 0` so the app
+# data survives and `restore` can bring the package back with install-existing.
+
+xiaomi|redmi	MiTV-MFTR0	34	*	com.xiaomi.voicecontrol	assistant	disable	own	manual	none	own:xiaomi-mftr0-2026-12-07	MFTR0 实机：pm disable-user 后遥控语音提示「语音不可用」；远场唤醒 / 重启 / OTA 后行为待复测。恢复执行 pm enable，需人工确认。
+xiaomi|redmi	*	*	*	com.xiaomi.voicecontrol	assistant	detect	no	manual	none	upstream:tv-fresh:references/debloat.md#31	其他小米机型未验证；tv-fresh 把该包列入「绝不动」，只检测，不自动停用。
+xiaomi|redmi	*	*	*	com.xiaomi.mitv.karaoke.service	shared_uid	keep	own	none	none	own:xiaomi-mftr0-2026-12-07	系统 sharedUid；语音麦克风/按键链路，禁止 disable，也不进入拦截名单。
+tcl	*T7K*	30	*	com.tcl.walleve	assistant	disable	upstream	manual	none	upstream:android-tv-toolkit:docs/t7k-optimization.md#62	TCL T7K 国行 Android 11 实测 disable-user 后进程消失、重启后仍禁用；该仓库未验证恢复，且 m7221 文档记录 pm enable 会让 system_server 僵尸，恢复必须人工。
+tcl	sugarcane	26	26	com.tcl.walleve	assistant	detect	no	manual	none	own:tcl-m7221-cn.md#253-258	m7221 / 75V2 Android 8 只检测：pm enable com.tcl.walleve 曾致 system_server 僵尸，disable 尚未实测。
+tcl	*	*	*	com.tcl.walleve	assistant	detect	no	manual	none	upstream:android-tv-toolkit:docs/t7k-optimization.md#32-62	其他 TCL 机型只检测；小T助手是 uid 1000 平台应用，先按机型补证据再改 action。
+ffalcon|tcl	*R79A*	34	*	com.tcl.walleve	assistant	guard	upstream	guard	none	upstream:ffalcontrol:src/app/ffalcontrol/ProvisionPayload.java#53	雷鸟鹤7 75R79A MT9655 Android 14 通过 com.tcl.guard 的 Guard_disable_App 按包停用；ADB pm disable-user 未验证，脚本只报告，不执行。
+ffalcon	*	*	*	com.tcl.walleve	assistant	detect	no	manual	none	upstream:ffalcontrol:README.zh-CN.md#152	其他雷鸟机型只检测；TCL 系固件差异大。
+hisense|vidaa	VIDAA_TV	30	30	com.keylab.speech.view.vidaa	voice_ui	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游实测：停用后遥控麦克风键失效，并停止 com.ju.secondscreen.HomeActivity；恢复未在该仓库验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.keylab.speech.core.vidaa	speech_core	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.hisense.tv.aivirtualassistant	assistant	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.hisense.msvoicetome	wake	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.hispeech.ai.area	speech_core	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.intelligent.speech	speech_core	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.speech.enchatroom	assistant	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.aispeech.dui.dds.tvassistant	assistant	disable	upstream	manual	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	MT9603 / Android 11 上游语音批次；恢复未验证，人工执行。
+hisense|vidaa	VIDAA_TV	30	30	com.hisense.vidaaassistant	system	keep	upstream	none	none	upstream:hisense-mt9603-vidaa:debloat/b5-voice-and-ota.txt#1	该仓库刻意保留：VIDAA 上它还处理 APK 安装/权限，停用可能装不了 APK。
+hisense	*U8N*	31	31	com.google.android.katniss	assistant	uninstall	upstream	install-existing	setprop:persist.vt.katniss_status_backup=3;settings:secure/voice_interaction_service=;settings:secure/assistant=	upstream:hisense-u8n-google-tv-debloat:debloat/batch-d.txt#1	55U8N Google TV Android TV 12 实测：仅 disable 会被 StoreModeManager 开机拉回，故 uninstall --user 0 + 备份属性 + 清空 assistant 槽；恢复用 install-existing 并还原 post 值。
+hisense	*U8N*	31	31	com.vt.alexa	assistant	disable	upstream	manual	none	upstream:hisense-u8n-google-tv-debloat:debloat/batch-b.txt#6	HiAlexa 集成；该机型实测 disable-user 成功，恢复未在该仓库验证，人工执行。
+*	*	*	*	com.google.android.katniss	assistant	detect	no	manual	none	upstream:hisense-u8n-google-tv-debloat:NOTES.md#147	Google TV Assistant；除已列出的 U8N 外均未验证，只检测。
+skyworth|coocaa	*	21	21	com.skyworth.lafite.srtnj.speechserver	assistant	detect	upstream	manual	none	upstream:Sisyphus1727/skyworth-55g7200-debloat:docs/packages.md#20	55G7200 / 8H87 Android 5 上游实测用 pm uninstall -k --user 0 卸载；本脚本尚未适配 Android 5 的恢复链路，先只检测。
+skyworth|coocaa	*	*	*	com.skyworth.angel.voice	assistant	detect	no	manual	none	upstream:aerial-up:docs/devices/skyworth-coocaa.md#173	酷开 Android 9 机型日志出现该包（Aerial 上游机型笔记），语音用途与可停用性未验证，只检测。
+vivo	V2309A	36	*	com.vivo.ai.copilot	assistant	disable	own	enable	none	own:vivo-v2309a-2026-12-07	V2309A / Android 16 实测（用户确认）：ASSIST 默认处理者 BlueLM Copilot；禁用后语音助手关闭
+
+vivo	*	*	*	com.vivo.ai.copilot	assistant	detect	no	manual	none	own:vivo-v2309a-2026-12-07	其他 vivo 机型未实测，只检测
+
+vivo	V2309A	36	*	com.vivo.voicewakeup	wake	detect	own	manual	none	own:vivo-v2309a-2026-12-07	V2309A / Android 16：Voice wakeup 受系统保护，pm disable-user 报 no root permission；当前唤醒未启用，需在设置中关闭
+
+vivo	*	*	*	com.vivo.voicewakeup	wake	detect	no	manual	none	own:vivo-v2309a-2026-12-07	其他 vivo 机型未实测；系统保护，只检测
+
+vivo	*	*	*	com.vivo.assistant	assistant	detect	no	manual	none	own:vivo-v2309a-2026-12-07	AI Adviser（建议/车机），非语音助手；只检测
+
+vivo	*	*	*	com.vivo.voicerecognition	speech_core	keep	no	none	none	own:vivo-v2309a-2026-12-07	Sound recognition 引擎；保留，避免误伤语音输入
+
+vivo	*	*	*	com.vivo.aiengine	system	keep	no	none	none	own:vivo-v2309a-2026-12-07	AI 引擎，系统多模块依赖；保留
+
+vivo	*	*	*	com.vivo.aiservice	system	keep	no	none	none	own:vivo-v2309a-2026-12-07	AI 服务，系统多模块依赖；保留
+
+vivo	*	*	*	com.vivo.ai.gptagent	system	keep	no	none	none	own:vivo-v2309a-2026-12-07	LLM agent 后端；保留
+
+vivo	*	*	*	com.vivo.ai.ime.nex	system	keep	no	none	none	own:vivo-v2309a-2026-12-07	vivo AI 输入法；保留
+
+vivo	*	*	*	com.vivo.remoteassistant	system	keep	no	none	none	own:vivo-v2309a-2026-12-07	远程协助；保留
+
+vivo	*	*	*	com.vivo.ai.base.copilot	system	detect	no	manual	none	own:vivo-v2309a-2026-12-07	V2309A 当前已被系统/用户禁用；只检测，不处理
+
+xiaomi|redmi	23078RKD5C	36	*	com.miui.voiceassist	assistant	uninstall	own	install-existing	none	own:redmi-k60-ultra-2026-12-07	Redmi K60 Ultra / HyperOS 3.0（Android 16）实测（用户确认）：ASSIST + VOICE_COMMAND + VoiceInteractionService 默认处理者（小爱同学）；HyperOS 禁止 disable-user，pm uninstall -k 后助手与唤醒均失效
+
+xiaomi|redmi	23078RKD5C	36	*	com.miui.voicetrigger	wake	uninstall	own	install-existing	none	own:redmi-k60-ultra-2026-12-07	Redmi K60 Ultra 实测（用户确认）：VoiceTrigger 语音唤醒服务（MTK voice command）；pm uninstall -k 后「小爱小爱」不再唤醒
+
+xiaomi|redmi	*	*	*	com.miui.voiceassist	assistant	detect	no	manual	none	own:redmi-k60-ultra-2026-12-07	其他小米 / 红米手机未实测，只检测
+
+xiaomi|redmi	*	*	*	com.miui.voicetrigger	wake	detect	no	manual	none	own:redmi-k60-ultra-2026-12-07	其他小米 / 红米机型未实测，只检测
+
+xiaomi|redmi	*	*	*	com.xiaomi.mibrain.speech	speech_core	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	小米语音引擎（ASR/TTS）；保留，避免影响语音输入 / 朗读
+
+xiaomi|redmi	*	*	*	com.miui.voiceassistoverlay	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	VoiceAssist RRO 覆盖层；保留
+
+xiaomi|redmi	*	*	*	com.miui.voiceassistProxy	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	小爱同学代理组件；保留
+
+xiaomi|redmi	*	*	*	com.xiaomi.aiasst.service	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	小爱通话（AI 来电助手），非语音助手；保留
+
+xiaomi|redmi	*	*	*	com.xiaomi.aiasst.vision	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	小爱视觉（识屏 / 扫描）；保留
+
+xiaomi|redmi	*	*	*	com.xiaomi.aiservice	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	小米 AI 服务；保留
+
+xiaomi|redmi	*	*	*	com.xiaomi.aicr	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	AI 内容识别服务；保留
+
+xiaomi|redmi	*	*	*	com.xiaomi.aireco	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	AI 推荐服务；保留
+
+xiaomi|redmi	*	*	*	com.miui.personalassistant	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	负一屏（个人助理），非语音助手；保留
+
+xiaomi|redmi	*	*	*	com.miui.touchassistant	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	悬浮球；保留
+
+xiaomi|redmi	*	*	*	com.miui.thirdappassistant	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	第三方应用助手；保留
+
+xiaomi|redmi	*	*	*	com.mediatek.voicecommand	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	MTK 语音命令硬件通路；保留
+
+xiaomi|redmi	*	*	*	com.mediatek.voiceunlock	system	keep	no	none	none	own:redmi-k60-ultra-2026-12-07	MTK 声纹解锁；保留
+
+huawei	ELS-AN00	31	*	com.huawei.vassistant	assistant	disable	own	enable	none	own:huawei-els-an00-2026-12-07	ELS-AN00 / EMUI 14.2（Android 12）实测（用户确认）：VOICE_COMMAND 与 VoiceInteractionService 默认处理者（小艺）；禁用后语音助手关闭
+huawei	*	*	*	com.huawei.vassistant	assistant	detect	no	manual	none	own:huawei-els-an00-2026-12-07	其他 Huawei / HarmonyOS 机型未实测，只检测
+huawei	*	*	*	com.iflytek.speechsuite	speech_core	keep	no	none	none	own:huawei-els-an00-2026-12-07	HwSpeechService（讯飞）：系统 TTS 与语音识别；保留，避免影响语音输入 / 朗读
+huawei	*	*	*	com.huawei.bonevoiceui	system	keep	no	none	none	own:huawei-els-an00-2026-12-07	声纹（VoiceID）设置界面；保留
+huawei	*	*	*	com.huawei.hiai	system	keep	no	none	none	own:huawei-els-an00-2026-12-07	HiAI 引擎，系统多模块依赖；保留
+huawei	*	*	*	com.huawei.intelligent	system	keep	no	none	none	own:huawei-els-an00-2026-12-07	华为智慧助手·今天（负一屏），非语音助手；保留
+huawei	*	*	*	com.huawei.airlink	system	keep	no	none	none	own:huawei-els-an00-2026-12-07	多屏协同 / 投屏服务（含 WakeupCoordinateService）；保留
+
+oppo	OPD2301	34	*	com.heytap.speechassist	assistant	disable	own	enable	none	own:oppo-opd2301-2026-12-07	OPD2301 / Android 14 实测（用户确认）：ASSIST 与 VOICE_COMMAND 默认处理者（Breeno）；禁用后语音助手关闭
+oppo	OPD2301	34	*	com.oplus.ovoicemanager.wakeup	wake	disable	own	enable	none	own:oppo-opd2301-2026-12-07	OPD2301 / Android 14 实测：语音唤醒服务；disable-user 成功，用户确认语音助手已关闭
+oneplus	LE2110	34	*	com.heytap.speechassist	assistant	disable	own	enable	none	own:oneplus-le2110-2026-12-07	LE2110 / ColorOS 14（Android 14）实测（用户确认）：Breeno 语音助手；停用后助手关闭
+oneplus	LE2110	34	*	com.oplus.ovoicemanager.wakeup	wake	disable	own	enable	none	own:oneplus-le2110-2026-12-07	LE2110 / ColorOS 14（Android 14）实测（用户确认）：语音唤醒服务；停用后唤醒关闭
+oneplus|oppo|realme	*	*	*	com.heytap.speechassist	assistant	detect	no	manual	none	own:oneplus-le2110-2026-12-07	其他一加 / OPPO / realme 机型未实测，只检测
+oneplus|oppo|realme	*	*	*	com.oplus.ovoicemanager.wakeup	wake	detect	no	manual	none	own:oneplus-le2110-2026-12-07	其他一加 / OPPO / realme 机型未实测，只检测
+oneplus|oppo|realme	*	*	*	com.oplus.ovoicemanager	speech_core	keep	no	none	none	own:oneplus-le2110-2026-12-07	OVoiceManagerSkillService；保留
+oneplus|oppo|realme	*	*	*	com.iflytek.speechsuite	speech_core	keep	no	none	none	own:oneplus-le2110-2026-12-07	讯飞语音引擎 / 语音输入；保留
+oneplus|oppo|realme	*	*	*	com.oplus.aiunit	system	keep	no	none	none	own:oneplus-le2110-2026-12-07	AI Service Engine；保留
+oneplus|oppo|realme	*	*	*	com.coloros.accessibilityassistant	system	keep	no	none	none	own:oneplus-le2110-2026-12-07	无障碍助手（Live Transcribe / Caption）；保留
+oneplus|oppo|realme	*	*	*	com.coloros.assistantscreen	system	keep	no	none	none	own:oneplus-le2110-2026-12-07	Quick Glance（负一屏）；保留
+oppo	*	*	*	com.coloros.floatassistant	system	keep	no	none	none	own:oppo-opd2301-2026-12-07	Assistive Ball（悬浮球）；保留
+oppo	*	*	*	com.coloros.smartsidebar	system	keep	no	none	none	own:oppo-opd2301-2026-12-07	智能侧边栏；保留
+
+honor	NDL-W09	36	*	com.hihonor.magicvoice	assistant	disable	own	enable	none	own:honor-ndl-w09-2026-12-07	NDL-W09 / Android 16 实测（用户确认）：MagicVoice / YOYO 助手与唤醒服务；该包同时承载字幕 / 朗读服务，关闭后相关功能不可用
+honor	*	*	*	com.hihonor.magicvoice	assistant	detect	no	manual	none	own:honor-ndl-w09-2026-12-07	其他荣耀机型未实测，只检测
+honor|hihonor	*	*	*	com.hihonor.voiceengine	speech_core	keep	no	none	none	own:honor-ndl-w09-2026-12-07	TTS / 语音引擎服务；保留，避免影响朗读与语音输入
+honor|hihonor	*	*	*	com.hihonor.aipluginengine	system	keep	no	none	none	own:honor-ndl-w09-2026-12-07	共享 AI 插件引擎；保留
+honor|hihonor	*	*	*	com.hihonor.brain	system	keep	no	none	none	own:honor-ndl-w09-2026-12-07	共享 AI 大脑服务；保留
+honor|hihonor	*	*	*	com.hihonor.awareness	system	keep	no	none	none	own:honor-ndl-w09-2026-12-07	情境感知（含 VoiceAssistantService）；保留
+honor|hihonor	*	*	*	com.hihonor.assistant	assistant	keep	no	none	none	own:honor-ndl-w09-2026-12-07	YOYO 助手设置 / 翻译界面；非唤醒链路；保留
+honor|hihonor	*	*	*	com.hihonor.associateassistant	system	keep	no	none	none	own:honor-ndl-w09-2026-12-07	连接助手；与语音唤醒无关；保留
+honor|hihonor	*	*	*	com.baidu.input_hihonor	speech_core	keep	no	none	none	own:honor-ndl-w09-2026-12-07	百度输入法语音输入；保留
+honor|hihonor	*	*	*	com.bjbyhd.screenreader_hihonor	system	keep	no	none	none	own:honor-ndl-w09-2026-12-07	屏幕朗读；保留
+
+lenovo	TB350FU	34	*	com.lenovo.levoice_agent	assistant	disable	own	enable	none	own:lenovo-tb350fu-2026-12-07	TB350FU / Android 14 实测（用户确认）：LeVoiceAgent 后台助手；停用后语音助手关闭
+lenovo	TB350FU	34	*	com.lenovo.levoice.trigger	wake	disable	own	enable	none	own:lenovo-tb350fu-2026-12-07	TB350FU / Android 14 实测（用户确认）：LeVoiceStdSTApp 声波触发 / 唤醒服务；停用后唤醒词不再生效
+lenovo	*	*	*	com.lenovo.levoice_agent	assistant	detect	no	manual	none	own:lenovo-tb350fu-2026-12-07	其他联想机型未实测，只检测
+lenovo	*	*	*	com.lenovo.levoice.trigger	wake	detect	no	manual	none	own:lenovo-tb350fu-2026-12-07	其他联想机型未实测，只检测
+lenovo|zui	*	*	*	com.lenovo.menu_assistant	speech_core	keep	no	none	none	own:lenovo-tb350fu-2026-12-07	默认 ASSIST / VOICE_COMMAND 处理者与系统 TTS / 识别；停用会破坏朗读与语音输入；保留
+lenovo|zui	*	*	*	com.lenovo.levoice.caption	system	keep	no	none	none	own:lenovo-tb350fu-2026-12-07	实时字幕 / 无障碍；保留
+lenovo|zui	*	*	*	com.mediatek.voicecommand	system	keep	no	none	none	own:lenovo-tb350fu-2026-12-07	MTK 语音命令（通话等）；保留
+lenovo|zui	*	*	*	com.mediatek.voiceunlock	system	keep	no	none	none	own:lenovo-tb350fu-2026-12-07	声纹解锁；保留
+lenovo|zui	*	*	*	com.zui.tassistent	system	keep	no	none	none	own:lenovo-tb350fu-2026-12-07	腾讯游戏助手；与语音无关；保留

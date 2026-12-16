@@ -22,6 +22,16 @@ import com.acplus.tv.apps.TileArtFactory
 import com.acplus.tv.apps.SystemTile
 import com.acplus.tv.apps.TileArt
 import com.acplus.tv.settings.AerialSettings
+import com.acplus.tv.settings.KidsLock
+import com.acplus.tv.settings.Restricted
+import com.acplus.tv.settings.RestrictedKind
+import com.acplus.tv.settings.RestrictedRules
+import com.acplus.tv.guard.HomeGuardService
+import com.acplus.tv.guard.KidsWatch
+import com.planyourtv.web.KidsWallAdmin
+import com.planyourtv.web.ParentWebAdmin
+import com.planyourtv.web.QuizWebAdmin
+import com.planyourtv.web.TvDisplayName
 import com.acplus.tv.ratings.OmdbRatings
 import com.acplus.tv.ratings.Ratings
 import com.acplus.tv.ratings.TraktRatings
@@ -29,6 +39,7 @@ import com.acplus.tv.system.Diagnostics
 import com.acplus.tv.system.currentNetwork
 import com.acplus.tv.settings.FocusStyle
 import com.acplus.tv.Config
+import com.acplus.tv.BuildConfig
 import com.acplus.tv.R
 import com.acplus.tv.SystemSlimmingActivity
 import com.acplus.tv.STORE_TILE_KEY
@@ -49,7 +60,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.Inet4Address
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.security.SecureRandom
+import android.os.SystemClock
 
 class PhoneServer private constructor(private val context: Context, private val token: String) : NanoHTTPD(PORT) {
 
@@ -58,12 +72,61 @@ class PhoneServer private constructor(private val context: Context, private val 
         val uri = session.uri
         if (!uri.startsWith(prefix)) return text(Response.Status.NOT_FOUND, "Not found")
         val path = uri.removePrefix(prefix).ifEmpty { "/" }
+        // The parent center's status shows this as "last phone access". Loopback requests are
+        // the TV's own health probe, and other pages are not the parent page.
+        if (isTrackedParentPath(path) && !isLoopbackHost(session.remoteIpAddress)) {
+            lastParentAccessAt = System.currentTimeMillis()
+        }
+        // The children wallpaper service is deliberately independent of the parent center: it
+        // has its own per-scan session and no parent PIN, so it must be dispatched before the
+        // parent pages and before the kids-mode PIN gate below.
+        KidsWallAdmin.handle(context, session, path)?.let { return it }
+        // The quiz page has its own one-time pairing secret and parent PIN; it is
+        // not the general wallpaper page and cannot change any other setting.
+        ParentWebAdmin.handle(context, session, path)?.let { return it }
+        QuizWebAdmin.handle(context, session, path)?.let { return it }
         return runCatching {
             if (session.method == Method.POST && badOrigin(session)) {
                 return text(Response.Status.FORBIDDEN, "Forbidden")
             }
+            // In Kids and Elders mode the page changes nothing without the parental PIN: anyone on
+            // the network with the address (a child with a phone) could otherwise undo the mode.
+            // The page sends it with each change once it is entered (header X-Aerial-Pin).
+            // Turning the TV off undoes nothing, and is what a parent away from it may want most.
+            if (session.method == Method.POST && path != "/api/kids/unlock" && path != "/api/power/off" && (Restricted.active || path.startsWith("/api/kids/")) &&
+                path != "/api/kids/start" && !pinOk(session.headers["x-aerial-pin"])
+            ) return json(state().put("saved", false).put("kidsLocked", true))
             when {
                 path == "/" -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page())
+                path == "/setup" -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", setupPage())
+                session.method == Method.POST && path == "/api/kids/unlock" -> {
+                    val ok = pinOk(form(session)["pin"])
+                    json(state().put("saved", ok).put("pinRight", ok))
+                }
+                session.method == Method.POST && path == "/api/kids/allow" -> {
+                    val minutes = form(session)["minutes"]?.toIntOrNull()
+                    onMain { Restricted.allow(minutes?.takeIf { it > 0 }); KidsWatch.poke() }
+                    json(state().put("saved", true))
+                }
+                session.method == Method.POST && path == "/api/kids/config" -> kidsConfig(form(session))
+                session.method == Method.POST && path == "/api/kids/leave" -> {
+                    onMain { Restricted.suspend(); KidsWatch.poke() }
+                    json(state().put("saved", true))
+                }
+                session.method == Method.POST && path == "/api/kids/start" -> {
+                    val can = Restricted.enabled && Restricted.allowed.isNotEmpty()
+                    if (can) onMain { Restricted.start(); KidsWatch.poke() }
+                    json(state().put("saved", can))
+                }
+                // What the parent shell may know about this TV after the QR is gone. Read-only
+                // and free of any setting; a TV built before this route answers 404 and the
+                // shell keeps its own default name.
+                session.method == Method.GET && path == "/api/tv-info" -> json(tvInfo())
+                // Turn the TV off from the phone (issue #1615): standby through the guard, as the
+                // power key; where the guard cannot, the page does not offer it ("canSleep").
+                session.method == Method.POST && path == "/api/power/off" -> {
+                    json(state().put("saved", HomeGuardService.sleep("phone page")))
+                }
                 path == "/youtube.png" -> youtubeIcon()
                 path == "/api/state" -> json(state())
                 path == "/api/diagnostics" -> text(Response.Status.OK, Diagnostics.report(context))
@@ -251,6 +314,7 @@ class PhoneServer private constructor(private val context: Context, private val 
         return JSONObject()
             .put("selected", selected)
             .put("screensaver", Wallpapers.screensaver.key)
+            .put("kids", kidsState())
             .put("videos", JSONArray().apply {
                 ScreensaverVideos.all(context).forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
             })
@@ -606,6 +670,122 @@ class PhoneServer private constructor(private val context: Context, private val 
         kotlinx.coroutines.withTimeout(MAIN_TIMEOUT_MS) { block() }
     }
 
+    /**
+     * The parental PIN, from the phone. Five wrong in a row and none is taken for a minute, so that
+     * the 10 000 four-digit PINs cannot be tried from a phone in a few minutes.
+     */
+    private fun pinOk(pin: String?): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (pin.isNullOrEmpty() || now < pinRestUntil) return false
+        if (AerialSettings.pinMatches(pin)) { pinMisses = 0; return true }
+        if (++pinMisses >= 5) { pinMisses = 0; pinRestUntil = now + 60_000L }
+        return false
+    }
+    @Volatile private var pinMisses = 0
+    @Volatile private var pinRestUntil = 0L
+
+    /** Kids and Elders mode as the page shows it: on or not, the day's time, a lock. */
+    private fun kidsState(): JSONObject {
+        val r = Restricted
+        val now = System.currentTimeMillis()
+        return JSONObject()
+            .put("enabled", r.enabled)
+            .put("active", r.active)
+            .put("kind", r.kind.key)
+            .put("pinSet", AerialSettings.pinSet)
+            .put("pinArrows", AerialSettings.pinArrows)
+            .put("usedMin", r.usage.usedMs / 60_000L)
+            .put("limitMin", r.limitToday(now))
+            .put("allowUntil", r.usage.allowUntil.takeIf { it > now } ?: 0L)
+            .put("lock", when (r.lock) { is KidsLock.Break -> "break"; KidsLock.DayUsed -> "day"; KidsLock.Late -> "late"; null -> "" })
+            .put("startMinute", r.rules.startMinute)
+            .put("endMinute", r.rules.endMinute)
+            // The whole setup, for the page's editor; changing it takes the PIN.
+            .put("blockOthers", r.blockOthers)
+            .put("guard", HomeGuardService.isRunning)
+            .put("weekdayMinutes", r.rules.weekdayMinutes)
+            .put("weekendMinutes", r.rules.weekendMinutes)
+            .put("breakEvery", r.rules.breakEvery)
+            .put("breakMinutes", r.rules.breakMinutes)
+            .put("allowed", JSONArray(r.allowed))
+            .put("candidates", JSONArray().apply {
+                AppCatalog.kidsCandidates.forEach { e ->
+                    put(JSONObject().put("key", e.key).put("label", e.label).put("source", e.source != null))
+                }
+            })
+    }
+
+    /**
+     * The mode set up from the phone, all at once: who it is for, other apps, any number of
+     * minutes, any window, the break, the tiles in order (keys one per line) and on or off.
+     * Turned on here it starts at once: the parent is not at the TV. Nothing is kept unless all
+     * of it is valid.
+     */
+    private fun kidsConfig(f: Map<String, String>): Response {
+        fun int(key: String, default: Int) = f[key]?.trim()?.toIntOrNull() ?: default
+        val current = Restricted.rules
+        val rules = RestrictedRules(
+            weekdayMinutes = int("weekday", current.weekdayMinutes),
+            weekendMinutes = int("weekend", current.weekendMinutes),
+            startMinute = int("start", current.startMinute),
+            endMinute = int("end", current.endMinute),
+            breakEvery = int("breakEvery", current.breakEvery),
+            breakMinutes = int("breakMinutes", current.breakMinutes),
+        )
+        val known = AppCatalog.kidsCandidates.mapTo(HashSet()) { it.key }
+        val allowed = f["allowed"]?.split('\n')?.map { it.trim() }?.filter { it in known }?.distinct() ?: Restricted.allowed
+        val on = f["enabled"]?.let { it == "1" } ?: Restricted.enabled
+        val kind = f["kind"]?.let { RestrictedKind.of(it) } ?: Restricted.kind
+        if (!rules.valid || (on && allowed.isEmpty())) return json(state().put("saved", false))
+        onMain {
+            Restricted.chooseKind(kind)
+            f["block"]?.let { Restricted.chooseBlockOthers(it == "1") }
+            Restricted.chooseRules(rules)
+            Restricted.chooseAllowed(allowed)
+            if (on != Restricted.enabled) {
+                Restricted.chooseEnabled(on)
+                if (on) Restricted.start()
+            }
+            KidsWatch.poke()
+        }
+        return json(state().put("saved", true))
+    }
+
+    /** The TV's name for the parent shell, plus plain device facts; never any setting. */
+    private fun tvInfo(): JSONObject = JSONObject()
+        .put("name", TvDisplayName.of(context))
+        .put("manufacturer", Build.MANUFACTURER?.trim().orEmpty())
+        .put("model", Build.MODEL?.trim().orEmpty())
+        .put("appVersion", BuildConfig.VERSION_NAME)
+
+    /** The page behind Status Check's QR: the standard install command and an AI-agent prompt. */
+    private fun setupPage(): String = context.assets.open("web/setup.html").bufferedReader().use { it.readText() }
+
+    /**
+     * The TV's own check that the parent route answers. A raw socket is deliberate: targetSdk 34
+     * blocks cleartext HTTP for java.net.HttpURLConnection except for configured domains, and
+     * the TV build has no loopback exception (only the phone flavor does, for its in-app
+     * wallpaper WebView); a one-shot GET needs none of HttpURLConnection's machinery anyway.
+     * The Host header is required by ParentWebAdmin's same-origin check.
+     */
+    internal fun probeParentWeb(): Boolean = runCatching {
+        val port = listeningPort
+        if (port !in 1..65535) return false
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(LOOPBACK, port), PROBE_TIMEOUT_MS)
+            socket.soTimeout = PROBE_TIMEOUT_MS
+            val request = "GET /$token/api/parent/gate HTTP/1.0\r\n" +
+                "Host: $LOOPBACK:$port\r\n" +
+                "Connection: close\r\n\r\n"
+            socket.getOutputStream().apply {
+                write(request.toByteArray(Charsets.US_ASCII))
+                flush()
+            }
+            val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).use { it.readLine() }.orEmpty()
+            statusLine.split(' ').getOrNull(1) == "200"
+        }
+    }.getOrDefault(false)
+
     private fun json(o: JSONObject) = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", o.toString())
 
     private fun text(status: Response.Status, msg: String) = newFixedLengthResponse(status, "text/plain; charset=utf-8", msg)
@@ -613,6 +793,10 @@ class PhoneServer private constructor(private val context: Context, private val 
     companion object {
         val PORT = if (com.acplus.tv.BuildConfig.APPLICATION_ID.endsWith(".test")) 8798 else 8799
         private const val TAG = "AerialPhone"
+        private const val LOOPBACK = "127.0.0.1"
+        /** Marks the page as embedded in the phone app's WebView (no browser back button). */
+        private const val EMBED_FRAGMENT = "#embed=phone"
+        private const val PROBE_TIMEOUT_MS = 1_200
         private const val MAX_UPLOAD = 200L * 1024 * 1024
         private const val MAX_FORM_BODY = 64L * 1024
         private const val MAIN_TIMEOUT_MS = 15_000L
@@ -650,6 +834,10 @@ class PhoneServer private constructor(private val context: Context, private val 
         @Volatile
         private var running: PhoneServer? = null
 
+        /** Session-only: a reboot is not something the status should claim to remember. */
+        @Volatile
+        private var lastParentAccessAt = 0L
+
         @Synchronized
         fun stopServer() {
             running?.let { runCatching { it.stop() } }
@@ -672,6 +860,91 @@ class PhoneServer private constructor(private val context: Context, private val 
             val ip = lanAddress(context) ?: return null
             val server = listen(context) ?: return null
             return "http://$ip:$PORT/${server.token}/"
+        }
+
+        /** Why the kids wallpaper page could or could not be opened from the TV. */
+        sealed class KidsWallLink {
+            data class Ready(val url: String) : KidsWallLink()
+            data object NoSubject : KidsWallLink()
+            data object NoNetwork : KidsWallLink()
+            data object ServerUnavailable : KidsWallLink()
+        }
+
+        /**
+         * Opens a fresh session for the TV's current child and returns the QR link to it.
+         *
+         * Call from an IO thread: it may bind the phone-page port and reach the network state.
+         * The session binds to that child for its whole life, so switching users on the TV does
+         * not retarget a page a phone already has open; scanning again opens another session.
+         */
+        fun kidsWallLink(context: Context): KidsWallLink {
+            val app = context.applicationContext
+            val ip = lanAddress(app) ?: return KidsWallLink.NoNetwork
+            return kidsWallLinkAt(app, ip)
+        }
+
+        /**
+         * The same page over loopback, for the phone app's own WebView. It is the device itself
+         * asking, so no LAN address is needed; the phone flavor's network security config allows
+         * cleartext to 127.0.0.1. The fragment marks the page as embedded so its bar draws a
+         * back button that asks the activity to close. Call from an IO thread, as for
+         * [kidsWallLink].
+         */
+        fun kidsWallLoopbackLink(context: Context): KidsWallLink =
+            kidsWallLinkAt(context.applicationContext, LOOPBACK, EMBED_FRAGMENT)
+
+        private fun kidsWallLinkAt(app: Context, host: String, fragment: String = ""): KidsWallLink {
+            val server = listen(app) ?: return KidsWallLink.ServerUnavailable
+            val port = server.listeningPort
+            if (port !in 1..65535) return KidsWallLink.ServerUnavailable
+            return when (val created = KidsWallAdmin.createSession()) {
+                is KidsWallAdmin.CreateResult.Ok ->
+                    KidsWallLink.Ready("http://$host:$port/${server.token}/kidswall/${created.sessionId}/$fragment")
+                KidsWallAdmin.CreateResult.Unsupported -> KidsWallLink.ServerUnavailable
+                KidsWallAdmin.CreateResult.NoSubject -> KidsWallLink.NoSubject
+            }
+        }
+
+        /**
+         * The parent center's service status. Call from an IO thread: it may bind the port and
+         * opens a loopback probe. [listen] is idempotent, so a failed startup is retried on the
+         * next poll; a live but unresponsive server is only reported, never stopped, because a
+         * parent's phone may be using it right now.
+         */
+        internal fun parentWebStatus(context: Context): PhoneWebStatus {
+            val app = context.applicationContext
+            val now = System.currentTimeMillis()
+            fun result(state: PhoneWebState, address: String? = null) =
+                PhoneWebStatus(state, address, lastParentAccessAt, now)
+
+            val server = running?.takeIf { it.isAlive } ?: listen(app)
+            val ip = lanAddress(app)
+            if (ip == null) return result(if (hasNetwork(app)) PhoneWebState.NO_ADDRESS else PhoneWebState.OFFLINE)
+            if (server == null) return result(PhoneWebState.NOT_STARTED)
+            val port = server.listeningPort
+            if (port !in 1..65535) return result(PhoneWebState.NOT_STARTED)
+            // One retry: the first socket can lose a race with a request that is just being served.
+            if (!server.probeParentWeb() && !server.probeParentWeb()) return result(PhoneWebState.UNRESPONSIVE)
+            return result(PhoneWebState.OK, "$ip:$port")
+        }
+
+        private fun hasNetwork(context: Context): Boolean {
+            val cm = context.getSystemService<ConnectivityManager>() ?: return false
+            val network = cm.currentNetwork() ?: return false
+            return cm.getNetworkCapabilities(network) != null
+        }
+
+        /** The page a phone opens from the parent-center QR, not the wallpaper or other pages. */
+        internal fun isTrackedParentPath(path: String): Boolean =
+            path == "/quiz" || path == "/quiz/" || path.startsWith("/api/parent/") ||
+                path == "/parent.js" || path == "/parent.css" ||
+                path == "/parent-kids-default.jpg" || path == "/parent-avatar"
+
+        /** Unknown and loopback addresses are the TV itself, never a phone. */
+        internal fun isLoopbackHost(host: String?): Boolean {
+            val h = host?.trim()?.removePrefix("[")?.removeSuffix("]")?.substringBefore('%') ?: return true
+            return h == "::1" || h == "0:0:0:0:0:0:0:1" || h == "localhost" || h == "127.0.0.1" ||
+                h.startsWith("127.") || h.startsWith("::ffff:127.")
         }
 
         private fun token(context: Context): String {

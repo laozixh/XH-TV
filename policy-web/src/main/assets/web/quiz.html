@@ -1,0 +1,1221 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eaf4ff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
+  <title>家长网页</title>
+  <link rel="stylesheet" href="quiz.css?v=65">
+  <link rel="stylesheet" href="parent.css?v=65">
+</head>
+<body>
+  <header class="top">
+    <button id="subjectChip" class="subject-chip hidden" type="button" data-open-subject
+            aria-haspopup="dialog">
+      <span class="subject-avatar" data-subject-avatar aria-hidden="true"></span>
+      <span class="subject-chip-copy">
+        <span class="subject-chip-title" data-page-title></span>
+        <span class="subject-chip-label" data-subject-sub></span>
+      </span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <section id="webDisabledCard" class="web-disabled card hidden" aria-live="polite">
+      <div class="web-disabled-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64A9 9 0 0 1 20.77 15"/><path d="M6.16 6.16a9 9 0 1 0 12.68 12.68"/><path d="M12 2v4"/><path d="m2 2 20 20"/></svg>
+      </div>
+      <h2 id="webDisabledTitle">—</h2>
+      <p id="webDisabledText" class="muted"></p>
+      <p id="webDisabledState" class="web-disabled-state"></p>
+      <p id="webDisabledError" class="error hidden" role="alert"></p>
+      <button id="webDisabledRefresh" class="btn primary block" type="button" data-i18n="webDisabledRefresh"></button>
+    </section>
+
+    <section id="gateCard" class="gate card">
+      <p id="gateStatus" class="gate-status hidden">
+        <span class="gate-status-dot" aria-hidden="true"></span>
+        <span data-i18n="gate_in_use_badge"></span>
+      </p>
+      <h2 id="gateTitle">—</h2>
+      <p id="gateText" class="muted"></p>
+      <div id="gateNotice" class="notice hidden" role="status">
+        <strong id="gateNoticeTitle"></strong>
+        <span id="gateNoticeText"></span>
+      </div>
+      <button id="gateTakeover" class="btn secondary block hidden" type="button" data-i18n="gate_takeover_button"></button>
+      <p id="gateTakeoverNote" class="hint hidden" data-i18n="gate_takeover_note"></p>
+      <form id="pinForm" class="pin-form hidden">
+        <label for="pin" data-i18n="pinLabel"></label>
+        <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required>
+        <button id="pinBtn" class="btn primary" type="submit" data-i18n="pinButton"></button>
+      </form>
+      <button id="forgotPin" class="btn text block hidden" type="button" data-i18n="forgotPin"></button>
+      <form id="recoveryForm" class="pin-form hidden">
+        <label for="recoveryCode" data-i18n="recoveryCodeLabel"></label>
+        <input id="recoveryCode" name="recoveryCode" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="14" placeholder="0000-0000-0000" required>
+        <label for="recoveryNewPin" data-i18n="recoveryNewPinLabel"></label>
+        <input id="recoveryNewPin" name="recoveryNewPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" required>
+        <label for="recoveryConfirmPin" data-i18n="recoveryConfirmLabel"></label>
+        <input id="recoveryConfirmPin" name="recoveryConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]*" required>
+        <p id="recoveryError" class="error" role="alert"></p>
+        <button id="recoveryBtn" class="btn primary" type="submit" data-i18n="recoverySubmit"></button>
+        <button id="recoveryCancel" class="btn text block" type="button" data-i18n="recoveryCancel"></button>
+      </form>
+      <p id="gateError" class="error" role="alert"></p>
+      <p id="gateOk" class="ok" role="status"></p>
+    </section>
+
+    <section id="editor" class="hidden">
+      <section id="view-generate" class="view">
+        <section id="generateHome" class="answer-home">
+          <div id="answerTabs" class="page-tabs" role="tablist">
+            <button type="button" role="tab" data-answer-tab="scope" aria-selected="true" data-i18n="answerScopeTitle"></button>
+            <button type="button" role="tab" data-answer-tab="rules" aria-selected="false" data-i18n="answerRulesTitle"></button>
+          </div>
+
+          <div id="answerPaneScope">
+            <div id="levelListSection">
+              <div id="addLevelRow" class="level-add-row single">
+                <button id="addLevel" class="level-add-card course" type="button">
+                  <span class="level-add-plus" aria-hidden="true">+</span>
+                  <span class="level-add-copy">
+                    <span class="level-add-title" data-i18n="levelAddPackageTitle"></span>
+                  </span>
+                </button>
+                <button id="addReadAloudTemplate" class="level-add-card hidden" type="button">
+                  <span class="level-add-plus" aria-hidden="true">+</span>
+                  <span class="level-add-copy">
+                    <span class="level-add-title" data-i18n="readAloudTemplateAdd"></span>
+                  </span>
+                </button>
+              </div>
+              <p id="levelMaxHint" class="hint level-max-hint hidden" data-i18n="levelMaxHint"></p>
+
+              <div class="level-head">
+                <span class="field-label" data-i18n="levelListTitle"></span>
+                <span id="levelListCount" class="level-count" aria-live="polite"></span>
+              </div>
+
+              <div id="levelList" class="level-list"></div>
+
+              <div id="levelEmpty" class="empty-state hidden">
+                <p data-i18n="levelEmptyTitle"></p>
+                <p class="muted" data-i18n="levelEmptyText"></p>
+              </div>
+            </div>
+
+            <p id="levelState" class="ok" role="status"></p>
+            <p id="levelError" class="error" role="alert"></p>
+          </div>
+
+          <div id="answerPaneRules" class="hidden">
+            <p class="hint level-rules-note" data-i18n="levelRulesApplyAll"></p>
+            <div class="rules-scope">
+              <span id="ruleScope" class="available"></span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="roundInput" data-i18n="settingsRound"></label>
+              <div class="settings-stepper">
+                <button id="roundMinus" class="icon-btn" type="button"
+                        data-i18n-aria="roundDecrease">−</button>
+                <input id="roundInput" type="number" inputmode="numeric"
+                       min="1" max="1000" step="5" value="5">
+                <span class="settings-stepper-unit" data-i18n="roundUnit"></span>
+                <button id="roundPlus" class="icon-btn" type="button"
+                        data-i18n-aria="roundIncrease">+</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label id="timeCountdownLabel" class="field-label" for="timeInput"
+                     data-i18n="settingsCountdown"></label>
+              <div class="settings-stepper">
+                <button id="timeMinus" class="icon-btn" type="button"
+                        data-i18n-aria="timeDecrease">−</button>
+                <input id="timeInput" type="number" inputmode="numeric"
+                       min="5" max="1800" step="5" value="60">
+                <span class="settings-stepper-unit" data-i18n="secondsUnit"></span>
+                <button id="timePlus" class="icon-btn" type="button"
+                        data-i18n-aria="timeIncrease">+</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="feedbackHoldInput" data-i18n="settingsFeedbackHold"></label>
+              <div class="settings-stepper">
+                <button id="feedbackHoldMinus" class="icon-btn" type="button"
+                        data-i18n-aria="feedbackHoldDecrease">−</button>
+                <input id="feedbackHoldInput" type="number" inputmode="numeric"
+                       min="0" max="2147483" step="1" value="10" aria-describedby="feedbackHoldHint">
+                <span class="settings-stepper-unit" data-i18n="secondsUnit"></span>
+                <button id="feedbackHoldPlus" class="icon-btn" type="button"
+                        data-i18n-aria="feedbackHoldIncrease">+</button>
+              </div>
+              <p id="feedbackHoldHint" class="hint" data-i18n="settingsFeedbackHoldHint"></p>
+            </div>
+
+            <div class="field">
+              <div class="scoring-head">
+                <span class="field-label" data-i18n="scoringTitle"></span>
+                <div class="unit-switch" role="group" data-i18n-aria="scoringUnitAria">
+                  <button id="scoringUnitMin" class="unit-btn" type="button"
+                          data-scoring-unit="MIN" data-i18n="minutesUnit"></button>
+                  <button id="scoringUnitSec" class="unit-btn" type="button"
+                          data-scoring-unit="SEC" data-i18n="secondsUnit"></button>
+                </div>
+              </div>
+              <p class="hint scoring-lead" data-i18n="scoringLead"></p>
+              <div class="scoring-grid" role="group" data-i18n-aria="scoringTitle">
+                <span aria-hidden="true"></span>
+                <span id="scoringCorrectHead" class="scoring-col" data-i18n="scoringCorrect"></span>
+                <span id="scoringWrongHead" class="scoring-col" data-i18n="scoringWrong"></span>
+
+                <span id="scoringEasy" class="scoring-diff" data-i18n="difficultyEasy"></span>
+                <input id="easyReward" type="number" min="0" max="30" value="1"
+                  inputmode="numeric" aria-labelledby="scoringEasy scoringCorrectHead">
+                <input id="easyPenalty" type="number" min="0" max="30" value="0"
+                  inputmode="numeric" aria-labelledby="scoringEasy scoringWrongHead">
+
+                <span id="scoringMedium" class="scoring-diff" data-i18n="difficultyMedium"></span>
+                <input id="mediumReward" type="number" min="0" max="30" value="2"
+                  inputmode="numeric" aria-labelledby="scoringMedium scoringCorrectHead">
+                <input id="mediumPenalty" type="number" min="0" max="30" value="0"
+                  inputmode="numeric" aria-labelledby="scoringMedium scoringWrongHead">
+
+                <span id="scoringHard" class="scoring-diff" data-i18n="difficultyHard"></span>
+                <input id="hardReward" type="number" min="0" max="30" value="5"
+                  inputmode="numeric" aria-labelledby="scoringHard scoringCorrectHead">
+                <input id="hardPenalty" type="number" min="0" max="30" value="0"
+                  inputmode="numeric" aria-labelledby="scoringHard scoringWrongHead">
+              </div>
+              <div class="inline-actions scoring-actions">
+                <button id="resetScoring" class="btn text small" type="button" data-i18n="scoringReset"></button>
+              </div>
+              <p id="scoringExample" class="hint scoring-example"></p>
+              <p id="scoringUnitHint" class="hint scoring-unit-hint hidden" role="status"></p>
+              <p id="scoringWarning" class="hint scoring-warning hidden" role="status"></p>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="unlockThresholdTitle"></span>
+              <div class="settings-stepper">
+                <button id="unlockMinus" class="icon-btn" type="button"
+                        data-i18n-aria="unlockDecrease">−</button>
+                <input id="minUnlock" type="number" inputmode="numeric"
+                       min="0" max="35791394" step="5" value="0" aria-describedby="unlockHint">
+                <span class="settings-stepper-unit" data-i18n="minutesUnit"></span>
+                <button id="unlockPlus" class="icon-btn" type="button"
+                        data-i18n-aria="unlockIncrease">+</button>
+              </div>
+              <p id="unlockHint" class="hint" data-i18n="unlockHint"></p>
+            </div>
+
+            <div class="field">
+              <label class="toggle-row" for="extraPracticeEnabled">
+                <span class="toggle-title" data-i18n="extraPracticeToggle"></span>
+                <span class="switch">
+                  <input id="extraPracticeEnabled" type="checkbox">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+            </div>
+
+            <div id="showPinyinField" class="field hidden">
+              <label class="toggle-row" for="showPinyin">
+                <span class="toggle-title" data-i18n="showPinyinToggle"></span>
+                <span class="switch">
+                  <input id="showPinyin" type="checkbox">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <p class="hint" data-i18n="showPinyinHint"></p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="dictationHintInput" data-i18n="dictationHintLabel"></label>
+              <div class="settings-stepper">
+                <button id="dictationHintMinus" class="icon-btn" type="button"
+                        data-i18n-aria="dictationHintDecrease">−</button>
+                <input id="dictationHintInput" type="number" inputmode="numeric"
+                       min="0" max="26" step="1" value="3" aria-describedby="dictationHintHint">
+                <span class="settings-stepper-unit" data-i18n="dictationHintUnit"></span>
+                <button id="dictationHintPlus" class="icon-btn" type="button"
+                        data-i18n-aria="dictationHintIncrease">+</button>
+              </div>
+              <p id="dictationHintHint" class="hint" data-i18n="dictationHintHint"></p>
+            </div>
+
+            <p id="settingsActiveHint" class="hint hidden" data-i18n="settingsActiveHint"></p>
+          </div>
+
+          <p id="settingsState" class="ok fold-status" role="status"></p>
+          <p id="settingsError" class="error fold-status" role="alert"></p>
+          <div id="answerSaveBar" class="answer-save-inline hidden">
+            <button id="saveAnswer" class="btn primary block" type="button" data-i18n="saveConfig"></button>
+          </div>
+        </section>
+
+        <!-- A level draft is its own subpage: the answer page keeps the two
+             tabs and the saved level list, while this page owns the draft
+             from naming sources to saving the level. -->
+        <section id="packageEditorPage" class="subpage hidden">
+          <header class="page-head">
+            <button id="backFromPackage" class="back-btn" type="button" data-i18n-aria="back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h1 id="packageEditorTitle"></h1>
+            <span id="packageDraftBadge" class="level-draft-badge" data-i18n="levelDraftBadge"></span>
+          </header>
+
+          <div id="packageDraftPanel" class="package-draft-panel">
+            <div class="field package-draft-name">
+              <label id="packageNameLabel" for="packageName" data-i18n="levelNameLabel"></label>
+              <input id="packageName" type="text" maxlength="10" autocomplete="off"
+                aria-labelledby="packageNameLabel" data-i18n-placeholder="levelNamePlaceholder">
+              <p class="hint" data-i18n="levelNameHint"></p>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="levelSourcesTitle"></span>
+              <p class="hint" data-i18n="levelSourcesLead"></p>
+              <div class="package-sources-card">
+                <p id="packageTotals" class="available package-totals" aria-live="polite"></p>
+                <div id="packageSourceList" class="package-source-list"></div>
+                <p id="packageSourcesEmpty" class="hint" data-i18n="levelAtLeastOneSource"></p>
+
+                <div class="level-add-row package-source-choices">
+                  <button id="pickPresetSource" class="level-add-card course" type="button">
+                    <span class="level-add-plus" aria-hidden="true">+</span>
+                    <span class="level-add-copy">
+                      <span class="level-add-title" data-i18n="levelSourcePreset"></span>
+                      <span class="level-add-meta" data-i18n="levelSourcePresetMeta"></span>
+                    </span>
+                    <span id="presetSourceBankCount" class="level-add-count"
+                      aria-live="polite"></span>
+                  </button>
+                  <button id="pickLifeSource" class="level-add-card life" type="button">
+                    <span class="level-add-plus" aria-hidden="true">+</span>
+                    <span class="level-add-copy">
+                      <span class="level-add-title" data-i18n="levelSourceLife"></span>
+                      <span class="level-add-meta" data-i18n="levelSourceLifeMeta"></span>
+                    </span>
+                    <span id="lifeSourceBankCount" class="level-add-count"
+                      aria-live="polite"></span>
+                  </button>
+                  <button id="pickAiSource" class="level-add-card ai" type="button">
+                    <span class="level-add-plus" aria-hidden="true">+</span>
+                    <span class="level-add-copy">
+                      <span class="level-add-title" data-i18n="levelSourceAi"></span>
+                      <span class="level-add-meta" data-i18n="levelSourceAiMeta"></span>
+                    </span>
+                    <span id="aiSourceBankCount" class="level-add-count"
+                      aria-live="polite"></span>
+                  </button>
+                  <button id="pickTagSource" class="level-add-card custom" type="button">
+                    <span class="level-add-plus" aria-hidden="true">+</span>
+                    <span class="level-add-copy">
+                      <span class="level-add-title" data-i18n="levelSourceCustom"></span>
+                      <span class="level-add-meta" data-i18n="levelSourceCustomMeta"></span>
+                    </span>
+                    <span id="customSourceBankCount" class="level-add-count"
+                      aria-live="polite"></span>
+                  </button>
+                  <button id="pickWrongSource" class="level-add-card wrong" type="button">
+                    <span class="level-add-plus" aria-hidden="true">+</span>
+                    <span class="level-add-copy">
+                      <span class="level-add-title" data-i18n="levelSourceWrong"></span>
+                      <span class="level-add-meta" data-i18n="levelSourceWrongMeta"></span>
+                    </span>
+                    <span id="wrongSourceAvailable" class="level-add-count"
+                      aria-live="polite"></span>
+                  </button>
+                </div>
+
+                <p id="sourcePickerError" class="error" role="alert"></p>
+              </div>
+            </div>
+
+            <p id="packageEditorError" class="error" role="alert"></p>
+          </div>
+
+          <div class="sticky-bar">
+            <button id="savePackage" class="btn primary" type="button"></button>
+          </div>
+        </section>
+
+        <!-- Manual import is its own page: a level often takes several imported
+             tags, and the inline picker made the draft page cramped. Selecting
+             tags only edits the draft; the level is saved on the draft page. -->
+        <section id="tagSourcePage" class="subpage hidden">
+          <header class="page-head">
+            <button id="backFromTagSource" class="back-btn" type="button" data-i18n-aria="back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h1 data-i18n="levelTagSourceTitle"></h1>
+            <span id="tagSourceSelectedCount" class="level-count" aria-live="polite"></span>
+          </header>
+
+          <p class="hint" data-i18n="levelTagSourceLead"></p>
+          <div class="inline-actions">
+            <button id="tagSourcePageGoImport" class="btn secondary small" type="button"
+              data-i18n="goImportBank"></button>
+          </div>
+          <div id="tagSourcePageList" class="tag-choice-list" role="group"
+            data-i18n-aria="levelTagSourceTitle"></div>
+          <div id="tagSourcePageEmpty" class="empty-state hidden">
+            <p data-i18n="customLevelEmptyText"></p>
+          </div>
+          <p id="tagSourcePageHint" class="hint" aria-live="polite"></p>
+          <p id="tagSourcePageError" class="error" role="alert"></p>
+
+          <div class="sticky-bar">
+            <button id="addTagSources" class="btn primary" type="button"></button>
+          </div>
+        </section>
+
+        <section id="levelEditorPage" class="subpage hidden">
+          <header class="page-head">
+            <button id="backFromLevel" class="back-btn" type="button" data-i18n-aria="back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h1 id="levelEditorTitle"></h1>
+          </header>
+
+          <div id="scopeStepGrade" class="field scope-step">
+            <span class="field-label" data-i18n="scopeGrade"></span>
+            <div id="scopeGradeChips" class="chip-row" role="group" data-i18n-aria="scopeGrade"></div>
+          </div>
+
+          <div id="scopeStepSemester" class="field scope-step hidden">
+            <span class="field-label" data-i18n="scopeSemester"></span>
+            <div id="scopeSemesterChips" class="chip-row" role="group" data-i18n-aria="scopeSemester"></div>
+          </div>
+
+          <div id="scopeStepSubject" class="field scope-step hidden">
+            <span class="field-label" data-i18n="scopeSubject"></span>
+            <div id="scopeSubjectChips" class="chip-row" role="group" data-i18n-aria="scopeSubject"></div>
+          </div>
+
+          <div id="scopeStepTextbook" class="field scope-step hidden">
+            <span class="field-label" data-i18n="scopeTextbook"></span>
+            <div id="scopeTextbookChips" class="chip-row" role="group" data-i18n-aria="scopeTextbook"></div>
+          </div>
+
+          <div id="scopeStepTopic" class="field scope-step hidden">
+            <span class="field-label" data-i18n="scopeTopic"></span>
+            <div id="scopeTopicChips" class="chip-row" role="group" data-i18n-aria="scopeTopic"></div>
+          </div>
+
+          <div id="scopeStepDifficulty" class="field scope-step hidden">
+            <span class="field-label" data-i18n="scopeDifficulty"></span>
+            <div id="scopeDifficultyChips" class="chip-row" role="group" data-i18n-aria="scopeDifficulty"></div>
+            <!-- For reading sources the difficulty is the range; the hint is
+                 filled per type so the mapping is visible next to the chips. -->
+            <p id="scopeDifficultyRangeHint" class="hint hidden"></p>
+          </div>
+
+          <!-- The type filter is the last step: keep it hidden until the
+               parent has walked the whole scope hierarchy. -->
+          <div id="courseSourceKindField" class="field hidden">
+            <span class="field-label" data-i18n="levelTypeFilterTitle"></span>
+            <div id="courseSourceKindChips" class="chip-row" role="group" data-i18n-aria="levelTypeFilterTitle"></div>
+            <p id="courseSourceKindCounts" class="hint" aria-live="polite"></p>
+            <p id="courseSourceDictationHint" class="hint hidden" data-i18n="dictationOnlyPhone"></p>
+          </div>
+
+          <!-- The reading range is picked on the difficulty step; read-aloud
+               only adds its pass score here. -->
+          <div id="readAloudOptionsField" class="field hidden">
+            <label id="readAloudScoreLabel" for="readAloudPassScore" data-i18n="levelReadAloudScoreLabel"></label>
+            <input id="readAloudPassScore" type="number" min="50" max="100" step="1" inputmode="numeric" autocomplete="off">
+          </div>
+
+          <span id="levelEditorAvailable" class="available"></span>
+
+          <div id="levelEditorEmpty" class="empty-state hidden">
+            <p data-i18n="scopeEmptyTitle"></p>
+            <p class="muted" data-i18n="scopeEmptyText"></p>
+            <div class="inline-actions">
+              <button id="levelEmptyGen" class="btn secondary small" type="button" data-i18n="goGenerate"></button>
+              <button id="levelEmptyConfig" class="btn text small" type="button" data-i18n="goGenerationConfig"></button>
+            </div>
+          </div>
+
+          <p id="levelEditorError" class="error" role="alert"></p>
+          <div class="sticky-bar">
+            <button id="saveLevel" class="btn primary" type="button" data-i18n="levelSourceSave"></button>
+          </div>
+        </section>
+
+      </section>
+
+      <section id="view-bank" class="view hidden">
+        <div id="bankHome">
+          <div class="section-head bank-head">
+            <div class="head-actions bank-head-actions">
+              <!-- Keep actions clear of the native parent shell's floating menu. -->
+              <button id="openBankGenerate" class="btn small bank-head-action" type="button" data-i18n="bankGenerateAction"></button>
+              <button id="openBankImport" class="btn small bank-head-action" type="button" data-i18n="bankImportAction"></button>
+              <button id="refreshBank" class="btn small bank-head-action" type="button" data-i18n="refresh"></button>
+            </div>
+          </div>
+          <div id="bankScopes" class="bank-tabs" role="tablist" aria-label="题库分类">
+            <button type="button" role="tab" data-bank-scope="builtin" aria-selected="true" data-i18n="bankScopeBuiltin"></button>
+            <button type="button" role="tab" data-bank-scope="ai" aria-selected="false" data-i18n="bankScopeAi"></button>
+            <button type="button" role="tab" data-bank-scope="manual" aria-selected="false" data-i18n="bankScopeManual"></button>
+            <button type="button" role="tab" data-bank-scope="wrong" aria-selected="false" data-i18n="bankScopeWrong"></button>
+          </div>
+          <p id="bankScopeSummary" class="muted"></p>
+          <div id="bankManualFilters" class="chip-row bank-tag-filter hidden" role="group" aria-label="手动导入标签"></div>
+          <div id="bankScopeActions" class="inline-actions bank-scope-actions"></div>
+          <p id="bankInRoundNotice" class="hint hidden" data-i18n="inRoundNotice"></p>
+          <div id="bankList" class="bank-list"></div>
+          <div id="bankEmptyActions" class="empty-state hidden">
+            <button id="bankEmptyImport" class="btn primary small" type="button" data-i18n="bankImport"></button>
+            <button id="bankEmptyGenerate" class="btn primary small" type="button" data-i18n="goGenerate"></button>
+          </div>
+          <button id="bankMore" class="btn secondary block hidden" type="button" data-i18n="loadMore"></button>
+          <p id="bankError" class="error" role="alert"></p>
+        </div>
+
+        <section id="bankManagePage" class="subpage hidden">
+          <header class="page-head">
+            <button id="backFromBankManage" class="back-btn" type="button" data-i18n-aria="back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h1 id="bankManageTitle"></h1>
+          </header>
+
+          <p id="bankManageLead" class="hint"></p>
+
+          <section id="bankManageBuiltinCard" class="card">
+            <h2 data-i18n="bankManageBuiltinTitle"></h2>
+            <p id="bankManageBuiltinMeta" class="muted"></p>
+            <p class="hint" data-i18n="bankManageBuiltinLead"></p>
+            <button id="bankManageBuiltinClear" class="btn danger block" type="button" data-i18n="bankManageBuiltinClear"></button>
+          </section>
+
+          <section id="bankManageManualCard" class="card hidden">
+            <h2 data-i18n="bankManageManualTitle"></h2>
+            <p id="bankManageManualMeta" class="muted"></p>
+            <p class="hint" data-i18n="bankManageManualLead"></p>
+            <div id="bankManageTagList" class="settings-list"></div>
+            <p id="bankManageTagEmpty" class="hint hidden" data-i18n="bankManageTagEmpty"></p>
+            <button id="bankManageManualClear" class="btn danger block hidden" type="button" data-i18n="bankManageManualClear"></button>
+          </section>
+
+          <p id="bankManageState" class="ok" role="status"></p>
+          <p id="bankManageError" class="error" role="alert"></p>
+        </section>
+
+        <section id="bankImportPage" class="subpage hidden">
+          <header class="page-head">
+            <button id="backFromImport" class="back-btn" type="button" data-i18n-aria="back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h1 data-i18n="importTitle"></h1>
+          </header>
+
+          <div class="import-scope-note" role="note">
+            <span class="import-scope-badge" data-i18n="importSingleOnlyBadge"></span>
+            <span class="import-scope-text" data-i18n="importSingleOnlyHint"></span>
+          </div>
+
+          <p id="importCloudNotice" class="hint import-cloud-notice hidden" role="status" data-i18n="importCloudNotice"></p>
+
+          <section class="card import-card">
+            <label class="field-label" for="importTagName" data-i18n="importTargetLabel"></label>
+            <div id="importTagField" class="tag-field">
+              <input id="importTagName" class="tag-input" type="text" maxlength="20"
+                autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
+                role="combobox" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="importTagSuggestList" aria-haspopup="listbox"
+                data-i18n-placeholder="importTagPlaceholder"
+                data-i18n-aria="importTargetLabel">
+              <button id="clearImportTag" class="tag-clear hidden" type="button"
+                data-i18n-aria="importTagClear">×</button>
+              <div id="importTagSuggest" class="tag-suggest hidden">
+                <div id="importTagSuggestList" class="tag-suggest-list" role="listbox"
+                  data-i18n-aria="importTagSuggestAria"></div>
+                <div id="importTagSuggestFoot" class="tag-suggest-foot hidden"></div>
+              </div>
+            </div>
+            <p id="importTargetHint" class="hint import-target-hint" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="card import-card">
+            <span class="field-label" data-i18n="importInputLabel"></span>
+            <label class="btn secondary block file-btn" for="importFile">
+              <span data-i18n="importChooseFile"></span>
+            </label>
+            <input id="importFile" class="hidden" type="file"
+              accept=".json,.txt,application/json,text/plain">
+            <p id="importFileName" class="hint import-file-name"></p>
+            <div class="import-paste-head">
+              <label for="importText" data-i18n="importPasteLabel"></label>
+              <button id="clearImportText" class="btn text small import-paste-clear" type="button"
+                data-i18n="importPasteClear"></button>
+            </div>
+            <textarea id="importText" rows="8" maxlength="16777216"
+              data-i18n-placeholder="importTextPlaceholder"></textarea>
+            <div class="inline-actions import-tools">
+              <button id="copyConvertPrompt" class="btn text small" type="button"
+                aria-pressed="false" data-i18n="importCopyConvertPrompt"></button>
+              <button id="copyGeneratePrompt" class="btn text small" type="button"
+                aria-pressed="false" data-i18n="importCopyGeneratePrompt"></button>
+            </div>
+            <p class="hint import-prompt-hint" data-i18n="importPromptHint"></p>
+            <section id="importPromptPanel" class="import-prompt-panel hidden">
+              <div class="import-prompt-head">
+                <span id="importPromptTitle" class="import-prompt-title"></span>
+                <span id="importCopyState" class="import-copy-state" role="status"></span>
+              </div>
+              <pre id="importPromptText" class="import-prompt-text"></pre>
+            </section>
+            <p class="hint import-risk" data-i18n="importLargeRisk"></p>
+            <p class="hint import-ai-hint" data-i18n="importAiHint"></p>
+          </section>
+
+          <div class="field">
+            <span class="field-label" data-i18n="importDefaultDifficulty"></span>
+            <div id="importDifficultyChips" class="chip-row" role="group" data-i18n-aria="importDefaultDifficulty">
+              <button class="choice-chip" type="button" data-import-difficulty="easy" aria-pressed="false" data-i18n="difficultyEasy"></button>
+              <button class="choice-chip" type="button" data-import-difficulty="medium" aria-pressed="true" data-i18n="difficultyMedium"></button>
+              <button class="choice-chip" type="button" data-import-difficulty="hard" aria-pressed="false" data-i18n="difficultyHard"></button>
+            </div>
+          </div>
+
+          <p id="importError" class="error" role="alert"></p>
+          <ul id="importErrorList" class="import-error-list hidden"></ul>
+          <div id="importErrorActions" class="import-error-actions hidden">
+            <button id="copyImportErrors" class="btn secondary small" type="button"
+              data-i18n="importErrorCopy"></button>
+            <p id="importErrorCopyState" class="ok" role="status"></p>
+          </div>
+
+          <section id="importPreview" class="card import-preview hidden" aria-live="polite">
+            <p class="section-label" data-i18n="importPreviewTitle"></p>
+            <dl class="import-summary">
+              <div><dt data-i18n="importPreviewTarget"></dt><dd><span id="previewTarget"></span><span id="previewTargetBadge" class="import-target-badge hidden"></span></dd></div>
+              <div><dt data-i18n="importPreviewTotal"></dt><dd id="previewTotal"></dd></div>
+              <div><dt data-i18n="importPreviewFormat"></dt><dd id="previewFormat"></dd></div>
+              <div><dt data-i18n="importPreviewFileSize"></dt><dd id="previewFileSize"></dd></div>
+              <div><dt data-i18n="importPreviewBatches"></dt><dd id="previewBatches"></dd></div>
+              <div><dt data-i18n="importPreviewRemaining"></dt><dd id="previewRemaining"></dd></div>
+            </dl>
+            <p id="importPreviewNote" class="hint"></p>
+            <div id="importPreviewList" class="import-preview-list"></div>
+            <div id="importPreviewPager" class="import-pager hidden">
+              <button id="importPreviewPrev" class="btn text small" type="button" data-i18n="importPagePrev"></button>
+              <span id="importPreviewPageLabel" class="import-page-label"></span>
+              <button id="importPreviewNext" class="btn text small" type="button" data-i18n="importPageNext"></button>
+              <span class="import-page-jump">
+                <input id="importPreviewPageInput" type="number" min="1" inputmode="numeric"
+                  data-i18n-aria="importPageJump">
+                <button id="importPreviewGo" class="btn text small" type="button" data-i18n="importPageGo"></button>
+              </span>
+            </div>
+          </section>
+
+          <section id="importProgress" class="card import-progress hidden" aria-live="polite">
+            <div class="import-progress-track"><div id="importProgressFill" class="import-progress-fill"></div></div>
+            <p id="importProgressCount" class="import-progress-count"></p>
+            <p id="importProgressBatch" class="muted"></p>
+            <p id="importProgressStats" class="muted"></p>
+            <p class="hint" data-i18n="importProgressHint"></p>
+            <button id="cancelImport" class="btn secondary block" type="button" data-i18n="importCancel"></button>
+          </section>
+
+          <section id="importResult" class="card import-result hidden" role="status" aria-live="polite">
+            <p id="importResultTitle" class="import-result-title"></p>
+            <p id="importResultFileDup" class="muted"></p>
+            <p id="importResultCross" class="muted"></p>
+            <p id="importResultRemaining" class="hint"></p>
+            <p id="importResultProcessed" class="muted"></p>
+            <p id="importResultNote" class="hint hidden"></p>
+          </section>
+
+          <div id="importActions" class="sticky-bar">
+            <button id="parseImport" class="btn primary" type="button" data-i18n="importParse"></button>
+            <button id="confirmImport" class="btn primary hidden" type="button"></button>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-control" class="view hidden">
+        <section class="card">
+          <h2 data-i18n="controlPanelTitle"></h2>
+          <p class="hint" data-i18n="controlOpenHint"></p>
+          <div id="controlPageState" class="hint" role="status" aria-live="polite"></div>
+          <button id="openControlPanel" class="btn primary" type="button" data-i18n="controlOpenAction"></button>
+        </section>
+      </section>
+
+      <section id="view-me" class="view hidden">
+        <section id="parentEntryCard" class="card parent-entry-card hidden">
+          <button id="parentCenterEntry" class="setting-row parent-entry-row" type="button">
+            <span class="parent-entry-shield" aria-hidden="true">🛡</span>
+            <span class="setting-main">
+              <span data-parent-i18n="parentCenterTitle"></span>
+              <span id="parentEntryState" class="setting-value" role="status" aria-live="polite"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+        </section>
+
+        <section id="parentAppDownloadCard" class="card hidden">
+          <div class="settings-list">
+            <button id="parentAppDownload" class="setting-row" type="button">
+              <span class="setting-main">
+                <span data-i18n="parentAppDownload"></span>
+                <span id="parentAppDownloadState" class="setting-value" role="status" aria-live="polite">Android 7.0+</span>
+              </span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card quiz-only">
+          <h2 data-i18n="tabMe"></h2>
+          <div class="settings-list">
+            <button id="meAi" class="setting-row" type="button">
+              <span class="setting-main">
+                <span data-i18n="aiTitle"></span>
+                <span id="providerBadge" class="setting-value">—</span>
+              </span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+
+            <button id="meSpeech" class="setting-row" type="button">
+              <span class="setting-main">
+                <span data-i18n="speechEntry"></span>
+                <span id="speechBadge" class="setting-value">—</span>
+              </span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+
+            <button id="bankManageEntry" class="setting-row" type="button">
+              <span class="setting-main">
+                <span data-i18n="bankManageEntry"></span>
+                <span id="bankManageEntryState" class="setting-value">—</span>
+              </span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="settings-list">
+            <label class="setting-row static select-row" for="langSelectMe">
+              <span class="setting-main"><span data-i18n="languageLabel"></span></span>
+              <select id="langSelectMe" class="lang-select" data-i18n-aria="languageLabel">
+                <option value="zh">中文</option>
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+                <option value="uk">Українська</option>
+                <option value="kk">Қазақша</option>
+              </select>
+            </label>
+            <button id="logout" class="setting-row quiz-only" type="button" data-i18n="logout"></button>
+            <button id="mePrivacy" class="setting-row" type="button">
+              <span class="setting-main"><span data-i18n="privacyInfo"></span></span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+      </section>
+
+      <!-- The user/system tabs render their whole surface in the parent-center
+           overlay (parent.js). These placeholders only let the bottom nav switch
+           views without leaving the previous tab visible behind the overlay. -->
+      <section id="view-user" class="view hidden"></section>
+      <section id="view-system" class="view hidden"></section>
+
+      <section id="genConfigPage" class="subpage hidden">
+        <header class="page-head">
+          <button id="backFromGen" class="back-btn" type="button" data-i18n-aria="back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 data-i18n="genConfigTitle"></h1>
+        </header>
+
+        <div class="field">
+          <span class="field-label" data-i18n="genGradeLabel"></span>
+          <div id="genGradeChips" class="chip-row" role="group" data-i18n-aria="genGradeLabel"></div>
+          <p id="genGradeHint" class="hint hidden"></p>
+        </div>
+
+        <div id="genSemesterField" class="field">
+          <span class="field-label" data-i18n="scopeSemester"></span>
+          <div id="genSemester" class="chip-row" role="group" data-i18n-aria="scopeSemester"></div>
+        </div>
+
+        <div id="genSubjectField" class="field">
+          <span class="field-label" data-i18n="genSubjectLabel"></span>
+          <div id="genSubjects" class="chip-row" role="group" data-i18n-aria="genSubjectLabel">
+            <button class="choice-chip" type="button" data-subject="chinese" aria-pressed="false" data-i18n="subjectChinese"></button>
+            <button class="choice-chip" type="button" data-subject="math" aria-pressed="true" data-i18n="subjectMath"></button>
+            <button class="choice-chip" type="button" data-subject="english" aria-pressed="false" data-i18n="subjectEnglish"></button>
+            <button class="choice-chip" type="button" data-subject="science" aria-pressed="false" data-i18n="subjectScience"></button>
+            <button class="choice-chip" type="button" data-subject="all" aria-pressed="false" data-i18n="subjectAll"></button>
+          </div>
+        </div>
+
+        <div id="genTextbookField" class="field">
+          <span class="field-label" id="genTextbookLabel" data-i18n="genTextbookLabel"></span>
+          <div id="genTextbook" class="chip-row" role="group" aria-labelledby="genTextbookLabel"></div>
+          <p class="hint gen-textbook-hint" data-i18n="genTextbookHint"></p>
+        </div>
+
+        <div class="field">
+          <span class="field-label" id="genRequirementLabel" data-i18n="genRequirementLabel"></span>
+          <div id="genRequirementSamples" class="chip-row sample-row" role="group"
+            aria-labelledby="genRequirementLabel" data-i18n-aria="genRequirementSamples"></div>
+          <input id="genRequirement" type="text" maxlength="30" autocomplete="off"
+            aria-labelledby="genRequirementLabel" data-i18n-placeholder="genRequirementPlaceholder">
+          <p id="genRequirementScope" class="hint requirement-hint"></p>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-i18n="genDifficulty"></span>
+          <div id="genDifficultyChips" class="chip-row" role="group" data-i18n-aria="genDifficulty"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-i18n="genCount"></span>
+          <div id="targetCounts" class="chip-row" role="group" data-i18n-aria="genCount">
+            <button class="choice-chip target-chip" type="button" data-target="20" aria-pressed="true">20</button>
+            <button class="choice-chip target-chip" type="button" data-target="30" aria-pressed="false">30</button>
+            <button class="choice-chip target-chip" type="button" data-target="50" aria-pressed="false">50</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label" id="genQuestionTypeLabel" data-i18n="genQuestionType"></span>
+          <div id="genQuestionTypeChips" class="chip-row" role="group"
+            aria-labelledby="genQuestionTypeLabel"></div>
+          <p id="genTypeHint" class="hint" data-i18n="genTypeHint"></p>
+          <p id="genReadAloudHint" class="hint hidden" data-i18n="genReadAloudHint"></p>
+          <p id="genDictationHint" class="hint hidden" data-i18n="genDictationHint"></p>
+        </div>
+
+        <div id="genOptionsField" class="field">
+          <span class="field-label" id="genOptionsLabel" data-i18n="genOptions"></span>
+          <div id="genOptionsChips" class="chip-row" role="group" aria-labelledby="genOptionsLabel"></div>
+        </div>
+
+        <div class="field">
+          <div class="gen-prompt-head">
+            <label for="genPrompt" data-i18n="genPromptLabel"></label>
+            <div class="gen-prompt-actions">
+              <span id="genPromptBadge" class="gen-badge"></span>
+              <button id="copyGenPrompt" class="btn text small" type="button"
+                data-i18n="genCopyPrompt"></button>
+            </div>
+          </div>
+          <textarea id="genPrompt" class="gen-prompt" rows="3" maxlength="400"
+            data-i18n-placeholder="genPromptPlaceholder"></textarea>
+        </div>
+
+        <!-- Generated questions always go straight into the bank. The control
+             is not exposed to parents; keep the node hidden (and checked) so a
+             cached page and its listeners stay harmless. -->
+        <label class="toggle-row hidden" for="genAutoAdd" aria-hidden="true">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-i18n="genAutoAdd"></span>
+            <span class="toggle-hint" data-i18n="genAutoAddHint"></span>
+          </span>
+          <span class="switch">
+            <input id="genAutoAdd" type="checkbox" checked disabled>
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div id="genScopeStatus" class="scope-status hidden" role="status" aria-live="polite">
+          <span id="genScopeStatusText" class="scope-status-text"></span>
+          <div id="genScopeStatusActions" class="scope-status-actions hidden">
+            <button id="alignGenToAnswer" class="btn secondary small" type="button" data-i18n="alignToAnswerScope"></button>
+          </div>
+          <p id="genScopeStatusNote" class="scope-status-note hidden" data-i18n="alignReplacesRequirement"></p>
+        </div>
+
+        <div id="generateRunning" class="hidden">
+          <div class="progress-track" aria-hidden="true"><div id="progressFill" class="progress-fill"></div></div>
+          <div class="progress-row">
+            <span id="generateProgress" role="status"></span>
+            <button id="cancelGenerate" class="link-btn" type="button" data-i18n="generateStop"></button>
+          </div>
+          <p class="gen-refresh-note" role="note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <span data-i18n="generateDoNotRefresh"></span>
+          </p>
+        </div>
+
+        <div id="generateDone" class="hidden">
+          <div class="done-row">
+            <span class="done-icon" aria-hidden="true">✓</span>
+            <span id="generatedCount"></span>
+          </div>
+          <button id="openQuestions" class="list-row" type="button">
+            <span data-i18n="viewQuestionList"></span>
+            <span id="listCount" class="list-count"></span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <p id="generateError" class="error" role="alert"></p>
+        <p id="generateOk" class="ok" role="status"></p>
+        <p id="generateSetupHint" class="hint hidden" role="status"></p>
+        <p id="rangeError" class="error" role="alert"></p>
+        <div class="sticky-bar">
+          <button id="generate" class="btn primary" type="button" data-i18n="generateStart"></button>
+        </div>
+      </section>
+
+      <section id="questionsPage" class="subpage hidden">
+        <header class="page-head">
+          <button id="backFromQuestions" class="back-btn" type="button" data-i18n-aria="back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 data-i18n="questionListTitle"></h1>
+          <button id="selectAll" class="head-action" type="button" data-i18n="selectAll"></button>
+        </header>
+
+        <p id="questionMeta" class="list-meta"></p>
+        <p id="genMultiWarning" class="hint hidden" data-i18n="genMultiReviewWarning"></p>
+        <div id="questionList"></div>
+        <p id="questionEmpty" class="empty hidden" data-i18n="generateNoQuestions"></p>
+        <p id="questionError" class="error" role="alert"></p>
+
+        <div class="sticky-bar split">
+          <span id="stickySelected"></span>
+          <button id="addSelected" class="btn primary" type="button" data-i18n="addToBank"></button>
+        </div>
+      </section>
+
+      <section id="aiConfigPage" class="subpage hidden">
+        <header class="page-head">
+          <button id="backFromAi" class="back-btn" type="button" data-i18n-aria="back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 data-i18n="aiTitle"></h1>
+        </header>
+
+        <p class="hint" data-i18n="aiIntro"></p>
+        <p class="hint" data-i18n="setupAiHint"></p>
+
+        <section class="card">
+          <div class="field-stack">
+            <div>
+              <label for="baseUrl" data-i18n="baseUrl"></label>
+              <input id="baseUrl" type="url" autocomplete="off" spellcheck="false">
+              <div id="providerPresets" class="chip-row provider-presets" role="group" data-i18n-aria="providerPresetLabel">
+                <button class="choice-chip" type="button" data-provider-preset="deepseek" aria-pressed="false">DeepSeek</button>
+                <button class="choice-chip" type="button" data-provider-preset="qwen" aria-pressed="false">Qwen</button>
+                <button class="choice-chip" type="button" data-provider-preset="kimi" aria-pressed="false">Kimi</button>
+                <button class="choice-chip" type="button" data-provider-preset="glm" aria-pressed="false">GLM</button>
+                <button class="choice-chip" type="button" data-provider-preset="doubao" aria-pressed="false">Doubao</button>
+                <button class="choice-chip" type="button" data-provider-preset="hunyuan" aria-pressed="false">Hunyuan</button>
+                <button class="choice-chip" type="button" data-provider-preset="ernie" aria-pressed="false">ERNIE</button>
+                <button class="choice-chip" type="button" data-provider-preset="spark" aria-pressed="false">Spark</button>
+                <button class="choice-chip" type="button" data-provider-preset="minimax" aria-pressed="false">MiniMax</button>
+                <button class="choice-chip" type="button" data-provider-preset="longcat" aria-pressed="false">LongCat</button>
+                <button class="choice-chip" type="button" data-provider-preset="stepfun" aria-pressed="false">StepFun</button>
+              </div>
+              <p class="hint" data-i18n="providerPresetNote"></p>
+              <p class="hint"><a href="https://platform.deepseek.com" target="_blank" rel="noopener" data-i18n="deepseekKeyHint"></a></p>
+            </div>
+            <div>
+              <label for="model" data-i18n="model"></label>
+              <input id="model" type="text" autocomplete="off" spellcheck="false">
+              <p id="providerModelHint" class="hint"></p>
+            </div>
+          </div>
+          <label for="apiKey" data-i18n="apiKey"></label>
+          <input id="apiKey" type="password" autocomplete="off" spellcheck="false">
+          <p id="keyHint" class="hint"></p>
+
+          <p id="providerError" class="error" role="alert"></p>
+          <p id="providerWarn" class="warn" role="status"></p>
+          <p id="providerOk" class="ok" role="status"></p>
+        </section>
+
+        <div class="sticky-bar split">
+          <button id="testProvider" class="btn secondary" type="button" data-i18n="testProvider"></button>
+          <button id="saveProvider" class="btn primary" type="button" data-i18n="saveProvider"></button>
+        </div>
+      </section>
+
+      <section id="speechPage" class="subpage hidden">
+        <header class="page-head">
+          <button id="backFromSpeech" class="back-btn" type="button" data-i18n-aria="back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 data-i18n="speechPageTitle"></h1>
+        </header>
+
+        <p class="hint" data-i18n="speechIntro"></p>
+
+        <section class="card">
+          <p id="speechAutoState" class="hint speech-auto-state" role="status"></p>
+
+          <div id="speechBody" class="speech-content">
+            <p class="section-label" data-i18n="speechSourceLabel"></p>
+            <div id="speechSourceChips" class="segmented" role="group" data-i18n-aria="speechSourceLabel">
+              <button type="button" data-speech-source="bing" aria-pressed="true" data-i18n="speechSourceBing"></button>
+              <button type="button" data-speech-source="deepseek" aria-pressed="false" data-i18n="speechSourceDeepSeek"></button>
+            </div>
+            <p id="speechSourceHint" class="hint"></p>
+
+            <div id="speechBingNotice" class="notice speech-bing-notice">
+              <strong data-i18n="speechBingNoticeTitle"></strong>
+              <p class="hint" data-i18n="speechBingNoticeData"></p>
+              <p class="hint" data-i18n="speechBingNoticeStability"></p>
+              <p class="hint" data-i18n="speechBingNoticePersonal"></p>
+              <p class="hint" data-i18n="speechBingNoticeRemoval"></p>
+            </div>
+
+            <div id="speechVoiceBlock">
+              <p class="section-label" data-i18n="speechVoiceLabel"></p>
+              <div id="speechVoiceChips" class="chip-row" role="group" data-i18n-aria="speechVoiceLabel"></div>
+            </div>
+
+            <button id="speechPreview" class="btn secondary" type="button" data-i18n="speechPreview"></button>
+            <p id="speechPreviewHint" class="hint" role="status"></p>
+
+            <p class="section-label" data-i18n="speechContent"></p>
+            <label class="check">
+              <input id="speechPrompt" type="checkbox" checked>
+              <span data-i18n="speechQuestion"></span>
+            </label>
+            <label class="check">
+              <input id="speechOptions" type="checkbox" checked>
+              <span data-i18n="speechOptions"></span>
+            </label>
+            <label class="check">
+              <input id="speechAnswer" type="checkbox" checked>
+              <span data-i18n="speechAnswer"></span>
+            </label>
+            <p class="hint" data-i18n="speechCloudNote"></p>
+          </div>
+        </section>
+
+        <p id="speechError" class="error" role="alert"></p>
+
+        <div class="sticky-bar">
+          <button id="saveSpeech" class="btn primary" type="button" data-i18n="speechSave"></button>
+        </div>
+      </section>
+
+      <section id="readAloudKeyPage" class="subpage hidden">
+        <header class="page-head">
+          <button id="backFromReadAloudKey" class="back-btn" type="button" data-i18n-aria="back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 data-i18n="readAloudKeyTitle"></h1>
+        </header>
+
+        <section id="readAloudKeyCard" class="card hidden">
+          <p class="hint" data-i18n="readAloudKeyIntro"></p>
+          <p id="readAloudKeyState" class="hint" role="status"></p>
+          <p id="readAloudKeyHint" class="hint hidden" data-i18n="readAloudKeyLoopbackOnly"></p>
+          <div id="readAloudKeyForm">
+            <div class="field-stack">
+              <div>
+                <label for="readAloudAppId" data-i18n="readAloudAppIdLabel"></label>
+                <input id="readAloudAppId" type="text" autocomplete="off" spellcheck="false">
+              </div>
+              <div>
+                <label for="readAloudSecretId" data-i18n="readAloudSecretIdLabel"></label>
+                <input id="readAloudSecretId" type="password" autocomplete="off" spellcheck="false">
+              </div>
+              <div>
+                <label for="readAloudSecretKey" data-i18n="readAloudSecretKeyLabel"></label>
+                <input id="readAloudSecretKey" type="password" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+            <p id="readAloudKeyStoredHint" class="hint hidden"></p>
+            <label class="check">
+              <input id="readAloudConsent" type="checkbox">
+              <span data-i18n="readAloudConsentLabel"></span>
+            </label>
+            <p id="readAloudConsentHint" class="hint warn"></p>
+            <p id="readAloudKeyError" class="error" role="alert"></p>
+            <p id="readAloudKeyOk" class="ok" role="status"></p>
+            <div class="inline-actions">
+              <button id="saveReadAloudKey" class="btn primary" type="button" data-i18n="readAloudKeySave"></button>
+              <button id="testReadAloudKey" class="btn secondary" type="button" data-i18n="readAloudKeyTest"></button>
+              <button id="clearReadAloudKey" class="btn text" type="button" data-i18n="readAloudKeyClear"></button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <nav id="bottomNav" class="bottom-nav hidden" data-i18n-aria="navLabel">
+    <button class="nav-item" type="button" data-tab="generate" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9.5 21v-5.5h5V21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span data-i18n="tabGenerate"></span>
+    </button>
+    <button class="nav-item" type="button" data-tab="bank" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M5 6.5h14M5 12h14M5 17.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span data-i18n="tabBank"></span>
+    </button>
+    <button class="nav-item" type="button" data-tab="user" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M5 20c.6-3.4 3.4-5.4 7-5.4s6.4 2 7 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span data-i18n="tabUser"></span>
+    </button>
+    <button class="nav-item" type="button" data-tab="system" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.98 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.62 15a1.7 1.7 0 0 0-1.56-1.03H3v-4h.08A1.7 1.7 0 0 0 4.64 8.94a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.83-2.83.06.06a1.7 1.7 0 0 0 1.87.34A1.7 1.7 0 0 0 10.03 3H10V3h4v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.87 1.7 1.7 0 0 0 1.56 1.03H21v4h-.08A1.7 1.7 0 0 0 19.4 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      </svg>
+      <span data-i18n="tabSystem"></span>
+    </button>
+  </nav>
+
+  <div id="modalRoot" class="modal-root hidden">
+    <div class="modal-backdrop" data-close-modal></div>
+
+    <section id="consentDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="privacyTitle" data-static-modal="true">
+      <div class="modal-head">
+        <h2 id="privacyTitle" data-i18n="privacyTitle"></h2>
+      </div>
+      <p class="muted" data-i18n="privacyIntro"></p>
+      <ul class="privacy-list">
+        <li><strong data-i18n="privacyLocalTitle"></strong><span data-i18n="privacyLocal"></span></li>
+        <li><strong data-i18n="privacyAiTitle"></strong><span data-i18n="privacyAi"></span></li>
+        <li><strong data-i18n="privacyKeyTitle"></strong><span data-i18n="privacyKey"></span></li>
+      </ul>
+      <p id="consentError" class="error" role="alert"></p>
+      <div class="modal-actions">
+        <button id="acceptConsent" class="btn primary" type="button" data-i18n="acceptAndContinue"></button>
+        <button id="declineConsent" class="btn text" type="button" data-i18n="cancel"></button>
+      </div>
+    </section>
+
+    <section id="unlockDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="unlockDialogTitle">
+      <div class="modal-head">
+        <h2 id="unlockDialogTitle" data-i18n="unlockDialogTitle"></h2>
+        <button class="icon-btn close" type="button" data-close-modal data-i18n-aria="close">×</button>
+      </div>
+      <p class="muted" data-i18n="unlockDialogLead"></p>
+      <form id="unlockForm">
+        <label class="field">
+          <span class="field-label" data-i18n="unlockPinLabel"></span>
+          <input id="unlockPin" type="password" inputmode="numeric" autocomplete="off"
+                 maxlength="6" pattern="[0-9]{6}" placeholder="••••••">
+        </label>
+        <p id="unlockError" class="error" role="alert"></p>
+        <div class="modal-actions">
+          <button class="btn text" type="button" data-close-modal data-i18n="cancel"></button>
+          <button id="unlockSubmit" class="btn primary" type="submit" data-i18n="unlockSubmit"></button>
+        </div>
+      </form>
+    </section>
+
+    <section id="manualDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="manualDialogTitle">
+      <div class="modal-head">
+        <h2 id="manualDialogTitle" data-i18n="manualDialogTitle"></h2>
+        <button class="icon-btn close" type="button" data-close-modal data-i18n-aria="close">×</button>
+      </div>
+      <p id="manualDialogLead" class="muted"></p>
+      <form id="manualForm">
+        <div class="manual-duration">
+          <span class="field-label" data-i18n="manualDurationLabel"></span>
+          <div class="manual-stepper" role="group" data-i18n-aria="manualDurationLabel">
+            <button id="manualMinus" class="icon-btn" type="button"
+                    data-i18n-aria="manualDecrease" disabled>−</button>
+            <output id="manualMinutes" for="manualMinus manualPlus" aria-live="polite">20</output>
+            <button id="manualPlus" class="icon-btn" type="button"
+                    data-i18n-aria="manualIncrease" disabled>+</button>
+          </div>
+          <span class="hint" data-i18n="manualDurationUnit"></span>
+        </div>
+        <label class="field">
+          <span class="field-label" data-i18n="unlockPinLabel"></span>
+          <input id="manualPin" type="password" inputmode="numeric" autocomplete="off"
+                 maxlength="6" pattern="[0-9]{6}" placeholder="••••••">
+        </label>
+        <p id="manualError" class="error" role="alert"></p>
+        <div class="modal-actions">
+          <button class="btn text" type="button" data-close-modal data-i18n="cancel"></button>
+          <button id="manualSubmit" class="btn primary" type="submit" data-i18n="manualSubmit"></button>
+        </div>
+      </form>
+    </section>
+
+    <section id="privacyInfoDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="privacyInfoTitle">
+      <div class="modal-head">
+        <h2 id="privacyInfoTitle" data-i18n="privacyInfo"></h2>
+        <button class="icon-btn close" type="button" data-close-modal data-i18n-aria="close">×</button>
+      </div>
+      <p class="muted" data-i18n="privacyIntro"></p>
+      <ul class="privacy-list">
+        <li><strong data-i18n="privacyLocalTitle"></strong><span data-i18n="privacyLocal"></span></li>
+        <li><strong data-i18n="privacyAiTitle"></strong><span data-i18n="privacyAi"></span></li>
+        <li><strong data-i18n="privacyKeyTitle"></strong><span data-i18n="privacyKey"></span></li>
+      </ul>
+      <div class="modal-actions">
+        <button class="btn secondary" type="button" data-close-modal data-i18n="close"></button>
+      </div>
+    </section>
+
+    <section id="subjectDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="subjectDialogTitle">
+      <div class="modal-head">
+        <h2 id="subjectDialogTitle" data-i18n="subjectDialogTitle"></h2>
+        <button class="icon-btn close" type="button" data-close-modal data-i18n-aria="close">×</button>
+      </div>
+      <p class="muted" data-i18n="subjectDialogLead"></p>
+      <div id="subjectList" class="subject-list" role="listbox" aria-labelledby="subjectDialogTitle"></div>
+      <p id="subjectDialogError" class="error" role="alert"></p>
+      <p class="hint" data-i18n="subjectDialogHint"></p>
+    </section>
+
+    <section id="bankClearDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bankClearTitle">
+      <div class="modal-head">
+        <h2 id="bankClearTitle"></h2>
+        <button class="icon-btn close" type="button" data-close-modal data-i18n-aria="close">×</button>
+      </div>
+      <p id="bankClearLead" class="muted"></p>
+      <p id="bankClearWarning" class="warn" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn text" type="button" data-close-modal data-i18n="cancel"></button>
+        <button id="bankClearNext" class="btn primary" type="button"></button>
+      </div>
+    </section>
+
+    <section id="levelDeleteDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="levelDeleteTitle">
+      <div class="modal-head">
+        <h2 id="levelDeleteTitle" data-i18n="levelDeleteConfirmTitle"></h2>
+        <button class="icon-btn close" type="button" data-close-modal data-i18n-aria="close">×</button>
+      </div>
+      <p id="levelDeleteLead" class="muted"></p>
+      <div class="modal-actions">
+        <button class="btn text" type="button" data-close-modal data-i18n="cancel"></button>
+        <button id="levelDeleteConfirm" class="btn primary" type="button" data-i18n="levelDeleteConfirmAction"></button>
+      </div>
+    </section>
+  </div>
+
+  <div id="parentCenterRoot" class="parent-root hidden"></div>
+
+  <script src="parent.js?v=69"></script>
+  <script src="quiz.js?v=72"></script>
+</body>
+</html>
