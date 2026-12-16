@@ -45,12 +45,11 @@ data class QuizIntroVideoEntry(
  */
 object QuizIntroVideo {
     /**
-     * Legacy snapshot values. A local wallpaper may be up to [MAX_VIDEO_BYTES] and has no
-     * duration limit; the old `introVideo` fields stay at their previous meaning for cached
-     * pages.
+     * Legacy snapshot values. The old `introVideo` fields stay at their previous meaning for
+     * cached pages. A local wallpaper film has no duration or file-size cap (V66): free space
+     * is the only byte limit, guarded by [KEEP_FREE_BYTES].
      */
     const val MAX_FILE_BYTES = PolicyVideoValidation.MAX_FILE_BYTES
-    const val MAX_VIDEO_BYTES = PolicyVideoValidation.MAX_WALLPAPER_FILE_BYTES
     const val MAX_UPLOAD_BYTES = PolicyImageValidation.MAX_UPLOAD_BYTES
     const val MAX_IMAGE_BYTES = PolicyImageValidation.MAX_STORED_BYTES
     // No count or total-byte quota: only the per-file decoders and the free-space guard below
@@ -82,6 +81,20 @@ object QuizIntroVideo {
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Free bytes on the local media volume, for the page's upload pre-check. */
+    fun freeBytes(context: Context): Long = directory(context).usableSpace
+
+    /**
+     * Whether [bytes] more may be written while keeping the system reserve. Subtraction rather
+     * than `bytes + KEEP_FREE_BYTES` keeps a spoofed Content-Length near Long.MAX_VALUE from
+     * wrapping negative and passing the guard.
+     */
+    private fun hasRoomFor(root: File, bytes: Long): Boolean {
+        if (bytes <= 0L) return false
+        val usable = root.usableSpace
+        return usable > KEEP_FREE_BYTES && bytes <= usable - KEEP_FREE_BYTES
+    }
 
     /** Reads the library from disk. Call off the main thread. */
     @Synchronized
@@ -175,14 +188,12 @@ object QuizIntroVideo {
                 if (upload.kind == PolicyMediaKind.IMAGE) "INTRO_IMAGE_INVALID" else "INTRO_VIDEO_INVALID",
             )
         }
-        if (upload.kind == PolicyMediaKind.IMAGE) {
-            if (length > MAX_UPLOAD_BYTES) return ReceiveResult.Rejected("INTRO_IMAGE_TOO_LARGE")
-        } else if (length > MAX_VIDEO_BYTES) {
-            return ReceiveResult.Rejected("INTRO_VIDEO_TOO_LARGE")
+        if (upload.kind == PolicyMediaKind.IMAGE && length > MAX_UPLOAD_BYTES) {
+            return ReceiveResult.Rejected("INTRO_IMAGE_TOO_LARGE")
         }
-
+        // No fixed video cap (V66): free space is the only byte limit for a wallpaper film.
         val root = directory(context)
-        if (root.usableSpace < length + KEEP_FREE_BYTES) {
+        if (!hasRoomFor(root, length)) {
             return ReceiveResult.Rejected("INTRO_VIDEO_NO_SPACE")
         }
 
@@ -218,10 +229,8 @@ object QuizIntroVideo {
 
         val size = upload.length()
         if (size <= 0L) return ReceiveResult.Rejected("INTRO_VIDEO_INVALID")
-        if (target.kind == PolicyMediaKind.IMAGE) {
-            if (size > MAX_UPLOAD_BYTES) return ReceiveResult.Rejected("INTRO_IMAGE_TOO_LARGE")
-        } else if (size > MAX_VIDEO_BYTES) {
-            return ReceiveResult.Rejected("INTRO_VIDEO_TOO_LARGE")
+        if (target.kind == PolicyMediaKind.IMAGE && size > MAX_UPLOAD_BYTES) {
+            return ReceiveResult.Rejected("INTRO_IMAGE_TOO_LARGE")
         }
         val looksLikeImage = PolicyImageValidation.sniffImage(upload)
         if (target.kind == PolicyMediaKind.IMAGE && !looksLikeImage) {
@@ -231,7 +240,16 @@ object QuizIntroVideo {
             return ReceiveResult.Rejected("INTRO_VIDEO_BAD_FORMAT")
         }
 
-        if (root.usableSpace < size + KEEP_FREE_BYTES) {
+        if (target.kind == PolicyMediaKind.IMAGE) {
+            // The normalized JPEG is new bytes written beside the completed upload, which is
+            // still on this volume until the staging directory is renamed.
+            if (!hasRoomFor(root, size)) {
+                return ReceiveResult.Rejected("INTRO_VIDEO_NO_SPACE")
+            }
+        } else if (root.usableSpace <= KEEP_FREE_BYTES) {
+            // The video upload is already on this volume and is renamed, not copied: only the
+            // system reserve still has to hold. Counting [size] again demanded twice the
+            // film's bytes and failed large uploads after the transfer had already finished.
             return ReceiveResult.Rejected("INTRO_VIDEO_NO_SPACE")
         }
         val videoInfo = if (target.kind == PolicyMediaKind.VIDEO) {
@@ -286,7 +304,8 @@ object QuizIntroVideo {
                     if (storedBytes <= 0L || storedBytes > MAX_IMAGE_BYTES) {
                         return ReceiveResult.Rejected("INTRO_IMAGE_TOO_LARGE")
                     }
-                    if (root.usableSpace < storedBytes + KEEP_FREE_BYTES) {
+                    // The normalized JPEG is already on this volume; only the reserve holds.
+                    if (root.usableSpace <= KEEP_FREE_BYTES) {
                         return ReceiveResult.Rejected("INTRO_VIDEO_NO_SPACE")
                     }
                     poster = null

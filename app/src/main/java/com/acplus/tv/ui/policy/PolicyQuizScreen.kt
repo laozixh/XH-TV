@@ -121,6 +121,7 @@ import com.acplus.tv.quiz.QuizRecovery
 import com.planyourtv.quiz.QuizResultTone
 import com.planyourtv.quiz.QuizRuntime
 import com.planyourtv.quiz.QuizSessionStore
+import com.acplus.tv.quiz.QuizSpeechFailure
 import com.acplus.tv.quiz.QuizSpeechPlayer
 import com.acplus.tv.system.DiagLog
 import com.acplus.tv.system.Sounds
@@ -3362,6 +3363,12 @@ private fun QuizQuestionPage(
     val confirmFocus = remember(item.questionId) { FocusRequester() }
     val readFocus = remember(item.questionId) { FocusRequester() }
     val speaking by QuizSpeechPlayer.speaking.collectAsState()
+    val speechFailure by QuizSpeechPlayer.failure.collectAsState()
+    val speechFailureText = when (speechFailure) {
+        QuizSpeechFailure.BING -> stringResource(R.string.policy_quiz_speech_bing_failed)
+        QuizSpeechFailure.OTHER -> stringResource(R.string.policy_quiz_dictation_audio_failed)
+        null -> null
+    }
 
     fun toggleSpeech() {
         if (speaking) {
@@ -3514,11 +3521,12 @@ private fun QuizQuestionPage(
             compact = compactLandscape,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // The speaking state and the navigation cue both sit beside the
-                // read control, so the child never has to look at the far
-                // bottom-left corner to understand what the icon is doing.
+                // The speaking state, the navigation cue and a failure reason
+                // all sit beside the read control, so the child never has to
+                // look at the far bottom-left corner to understand what the
+                // icon is doing.
                 QuizSpeechHint(
-                    text = if (speaking) {
+                    text = speechFailureText ?: if (speaking) {
                         stringResource(R.string.policy_quiz_speaking_hint)
                     } else {
                         // PHONE-SEAM: a touch screen has no key hint; the same slot points
@@ -3531,7 +3539,15 @@ private fun QuizQuestionPage(
                             },
                         )
                     },
-                    modifier = Modifier.widthIn(max = 340.dp),
+                    color = if (speechFailureText != null) {
+                        Palette.Orange
+                    } else {
+                        Palette.SecondaryLabel
+                    },
+                    maxLines = if (speechFailureText != null) 2 else 1,
+                    modifier = Modifier.widthIn(
+                        max = if (speechFailureText != null) 640.dp else 340.dp,
+                    ),
                 )
                 Spacer(Modifier.width(10.dp))
                 // Up from the first answer reaches the read control; Up once
@@ -3882,13 +3898,18 @@ private fun QuizFormatBanner(
     }
 }
 
-/** The read state or navigation cue shown immediately left of the read icon. */
+/** The read state, navigation cue or failure reason shown left of the read icon. */
 @Composable
-private fun QuizSpeechHint(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) {
+private fun QuizSpeechHint(
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    color: Color = Palette.SecondaryLabel,
+) {
     BasicText(
         text,
         style = Type.Caption.copy(
-            color = Palette.SecondaryLabel,
+            color = color,
             textAlign = TextAlign.End,
         ),
         maxLines = maxLines,
@@ -4673,6 +4694,7 @@ private fun QuizFeedbackPage(
     // and the remote could never press it.
     val replayFocus = remember(item.questionId, submission.answeredAt) { FocusRequester() }
     val speaking by QuizSpeechPlayer.speaking.collectAsState()
+    val speechFailure by QuizSpeechPlayer.failure.collectAsState()
     // A read-aloud or dictation page replays the question's English clip from
     // the same corner button every other kind uses for its read control. The
     // flag colours that icon after a failed load.
@@ -4910,7 +4932,12 @@ private fun QuizFeedbackPage(
         penaltySeconds != null && penaltySeconds > 0 -> QuizLoss
         else -> Palette.SecondaryLabel
     }
-    val speechHintText = if (speaking) {
+    val speechFailureText = when (speechFailure) {
+        QuizSpeechFailure.BING -> stringResource(R.string.policy_quiz_speech_bing_failed)
+        QuizSpeechFailure.OTHER -> stringResource(R.string.policy_quiz_dictation_audio_failed)
+        null -> null
+    }
+    val speechHintText = speechFailureText ?: if (speaking) {
         stringResource(R.string.policy_quiz_speaking_hint)
     } else {
         // PHONE-SEAM: touch screens point at the speaker button; TV keeps keys.
@@ -5003,9 +5030,15 @@ private fun QuizFeedbackPage(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Keep the hint beside the icon on both quiz pages.
+                    // Keep the hint beside the icon on both quiz pages; a
+                    // failure reason takes its place when speech is silent.
                     QuizSpeechHint(
                         text = speechHintText,
+                        color = if (speechFailureText != null) {
+                            Palette.Orange
+                        } else {
+                            Palette.SecondaryLabel
+                        },
                         modifier = Modifier.weight(1f),
                         maxLines = 2,
                     )
@@ -5082,7 +5115,15 @@ private fun QuizFeedbackPage(
                         // longer sits alone in the bottom-left corner.
                         QuizSpeechHint(
                             text = speechHintText,
-                            modifier = Modifier.widthIn(max = 340.dp),
+                            color = if (speechFailureText != null) {
+                                Palette.Orange
+                            } else {
+                                Palette.SecondaryLabel
+                            },
+                            maxLines = if (speechFailureText != null) 2 else 1,
+                            modifier = Modifier.widthIn(
+                                max = if (speechFailureText != null) 640.dp else 340.dp,
+                            ),
                         )
                         Spacer(Modifier.width(10.dp))
                         speechControl()

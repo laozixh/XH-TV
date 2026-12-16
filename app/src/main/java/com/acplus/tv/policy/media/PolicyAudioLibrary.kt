@@ -28,6 +28,10 @@ data class PolicyAudioEntry(
     val artist: String? = null,
     val license: String? = null,
     val sourceUrl: String? = null,
+    /** [PolicyAudioKind]; local uploads are wallpaper music unless the feature says otherwise. */
+    val kind: String = PolicyAudioKind.WALLPAPER,
+    val pitched: Boolean = false,
+    val bpm: Int? = null,
 ) {
     companion object {
         const val SOURCE_LOCAL = "local"
@@ -96,6 +100,14 @@ object PolicyAudioLibrary {
     data class PlaybackFile(val file: File, val mime: String)
 
     fun playbackFile(context: Context, id: String): PlaybackFile? {
+        // The bundled sequence pack ships a browser-friendly preview of the whole song;
+        // an older pack without one falls back to its first clip.
+        val localPack = (DictationSequencePackLoader.load(context) as? LocalPackResult.Ready)?.pack
+        if (localPack != null && localPack.id == id) {
+            val preview = localPack.preview ?: localPack.segments.firstOrNull() ?: return null
+            if (!preview.isFile || preview.length() <= 0L) return null
+            return PlaybackFile(preview, mimeOf(preview))
+        }
         val entry = entry(context, id) ?: return null
         if (!entry.file.isFile || entry.file.length() <= 0L) return null
         return PlaybackFile(entry.file, mimeOf(entry.file))
@@ -133,6 +145,9 @@ object PolicyAudioLibrary {
         artist = local.track.artist,
         license = local.track.license,
         sourceUrl = local.track.sourceUrl,
+        kind = local.track.kind,
+        pitched = local.track.pitched,
+        bpm = local.track.bpm,
     )
 
     private fun readEntry(dir: File): PolicyAudioEntry {

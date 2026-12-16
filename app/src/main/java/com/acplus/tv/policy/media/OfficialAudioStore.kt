@@ -75,6 +75,7 @@ object OfficialAudioStore {
             .takeIf { it.length in 1..MAX_ATTRIBUTION_LENGTH }
         val sourceUrl = info.optString("sourceUrl", "").trim()
             .takeIf { it.startsWith("https://") }
+        val audio = parsePolicyAudioFields(info) ?: return null
         return OfficialAudioLocal(
             id = id,
             track = OfficialAudioTrack(
@@ -89,6 +90,9 @@ object OfficialAudioStore {
                 sha256 = sha,
                 // A downloaded file is local; no request URL or other network dependency remains.
                 url = "",
+                kind = audio.kind,
+                pitched = audio.pitched,
+                bpm = audio.bpm,
             ),
             file = file,
             downloadedAtMs = info.optLong("downloadedAt", dir.lastModified()),

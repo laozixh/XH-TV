@@ -32,6 +32,24 @@ class DictationDraft private constructor(
     /** The typed letter at [index], or null while that slot is still blank. */
     fun letterAt(index: Int): Char? = letters.getOrNull(index)
 
+    /**
+     * The zero-based position of answer slot [slot] inside its own word. The key sound uses
+     * this for the pentatonic pitch, so every word starts on the root note again instead of
+     * climbing across the whole phrase. Returns 0 for a slot the draft does not draw.
+     */
+    fun letterIndexInWord(slot: Int): Int {
+        for (word in words) {
+            var index = 0
+            for (token in word.tokens) {
+                if (token is DictationToken.Letter) {
+                    if (token.index == slot) return index
+                    index++
+                }
+            }
+        }
+        return 0
+    }
+
     /** Letters in answer order with blank slots removed; submit this text. */
     fun answer(): String = buildString {
         letters.forEach { if (it != null) append(it) }

@@ -239,6 +239,11 @@ object KidsWallAdmin {
                     stream(context, host, kid, session, audio = false)
                 session.method == Method.GET && tail == "api/audio" ->
                     stream(context, host, kid, session, audio = true)
+                // The reused audio player builds the parent-center route relative to this
+                // page when it trades its placeholder ticket; serve the same local stream
+                // under this session instead of leaving that path outside the router.
+                session.method == Method.GET && tail == "api/parent/media/audio/file" ->
+                    stream(context, host, kid, session, audio = true)
                 // The reused wallpaper page draws its default thumbnail with a bare relative
                 // <img> source; serve the same bundled JPEG under this session's folder.
                 session.method == Method.GET && tail == "parent-kids-default.jpg" ->
@@ -246,6 +251,22 @@ object KidsWallAdmin {
                         Response.Status.OK,
                         "image/jpeg",
                         context.assets.open("web/parent-kids-default.jpg")
+                            .use { it.readBytes() },
+                    )
+                // The dictation card's bundled theme and whole-song preview use the same
+                // bare relative sources as the default thumbnail.
+                session.method == Method.GET && tail == "dictation-theme.png" ->
+                    bytes(
+                        Response.Status.OK,
+                        "image/png",
+                        context.assets.open("web/dictation-theme.png")
+                            .use { it.readBytes() },
+                    )
+                session.method == Method.GET && tail == "dictation-preview.mp3" ->
+                    bytes(
+                        Response.Status.OK,
+                        "audio/mpeg",
+                        context.assets.open("dictation-song/preview.mp3")
                             .use { it.readBytes() },
                     )
                 session.method == Method.POST && tail == "api/action" ->
@@ -283,6 +304,12 @@ object KidsWallAdmin {
         }
         session.lastSeenMs = now
         session
+    }
+
+    /** A completed long upload counts as activity and restarts the session's sliding window. */
+    private fun keepAlive(session: Session) = synchronized(sessions) {
+        session.lastSeenMs = clock()
+        sessions[session.id] = session
     }
 
     private fun newIdLocked(): String {
@@ -492,7 +519,11 @@ object KidsWallAdmin {
             return jsonError(Response.Status.PAYLOAD_TOO_LARGE, "MEDIA_TOO_LARGE")
         }
         val name = request.parameters["name"]?.firstOrNull().orEmpty()
-        return when (val result = host.receiveMedia(context, request.inputStream, declared, name)) {
+        val result = host.receiveMedia(context, request.inputStream, declared, name)
+        // A multi-gigabyte film can outlast the sliding session window; the completed upload
+        // itself is activity, so the page's next snapshot request must not find it expired.
+        keepAlive(session)
+        return when (result) {
             is RawMediaReceive.Ok -> {
                 Log.i(TAG, "local media stored: ${result.kindWire}, $declared bytes")
                 val body = JSONObject()
@@ -672,7 +703,8 @@ object KidsWallAdmin {
 
     private fun outcomeStatus(code: String): Response.Status = when (code) {
         "MEDIA_BUSY", "MEDIA_NOT_READY", "MEDIA_IN_USE", "MEDIA_SOUND_UNAVAILABLE",
-        "MEDIA_SUBJECT_UNAVAILABLE", "AUDIO_SUBJECT_UNAVAILABLE" ->
+        "MEDIA_SUBJECT_UNAVAILABLE", "AUDIO_SUBJECT_UNAVAILABLE",
+        "DICTATION_SUBJECT_UNAVAILABLE" ->
             Response.Status.CONFLICT
         "MEDIA_NOT_FOUND", "AUDIO_NOT_FOUND" -> Response.Status.NOT_FOUND
         "MEDIA_NO_SPACE", "AUDIO_NO_SPACE", "CATALOG_UNAVAILABLE", "AUDIO_CATALOG_UNAVAILABLE" ->

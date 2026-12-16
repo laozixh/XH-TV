@@ -92,7 +92,8 @@ object KidsWallLibraryHost : KidsWallHost {
     ): LocalMediaPlayback? =
         PolicyAudioLibrary.playbackFile(context, id)?.let { LocalMediaPlayback(it.file, it.mime) }
 
-    override fun mediaMaxRequestBytes(): Long = PolicyVideoValidation.MAX_REQUEST_BYTES
+    // The local receiver bounds a film by free space, not a fixed byte count (V66).
+    override fun mediaMaxRequestBytes(): Long = PolicyVideoValidation.UNBOUNDED_REQUEST_BYTES
 
     override fun audioMaxBytes(): Long = PolicyAudioLibrary.MAX_AUDIO_BYTES
 
@@ -127,7 +128,12 @@ object KidsWallLibraryHost : KidsWallHost {
     ): Outcome {
         val media = mediaSubjectOf(subject)
             ?: return ParentCenterActions.error(
-                if (action.audio()) "AUDIO_SUBJECT_UNAVAILABLE" else "MEDIA_SUBJECT_UNAVAILABLE",
+                when {
+                    action == KidsWallAction.SAVE_DICTATION_SOUNDS ->
+                        "DICTATION_SUBJECT_UNAVAILABLE"
+                    action.audio() -> "AUDIO_SUBJECT_UNAVAILABLE"
+                    else -> "MEDIA_SUBJECT_UNAVAILABLE"
+                },
             )
         return when (action) {
             KidsWallAction.REFRESH_MEDIA -> TvParentCenterActions.refreshMedia(context)
@@ -141,6 +147,7 @@ object KidsWallLibraryHost : KidsWallHost {
             KidsWallAction.CANCEL_AUDIO -> TvParentCenterActions.cancelAudioDownload(body)
             KidsWallAction.SELECT_AUDIO -> selectAudio(context, media, body)
             KidsWallAction.DELETE_AUDIO -> deleteAudio(context, media, body)
+            KidsWallAction.SAVE_DICTATION_SOUNDS -> saveDictationSounds(context, media, body)
         }
     }
 
@@ -295,6 +302,17 @@ object KidsWallLibraryHost : KidsWallHost {
             PolicyVideoLibrary.EditResult.SubjectUnavailable ->
                 ParentCenterActions.error("AUDIO_SUBJECT_UNAVAILABLE")
         }
+    }
+
+    /** The dictation sound draft for the session's explicitly bound child. */
+    private fun saveDictationSounds(
+        context: Context,
+        subject: PolicyMediaSubject,
+        body: JSONObject,
+    ): Outcome {
+        val key = subject.storageKey
+            ?: return ParentCenterActions.error("DICTATION_SUBJECT_UNAVAILABLE")
+        return TvParentCenterActions.saveDictationSounds(context, key, body)
     }
 
     /** Deletes one track for this child only; the file stays while any sibling still uses it. */

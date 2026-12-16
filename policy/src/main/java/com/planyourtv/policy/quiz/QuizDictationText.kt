@@ -74,7 +74,10 @@ object QuizDictationText {
             val tokens = ArrayList<DictationToken>(word.length)
             for (ch in word) {
                 if (ch in 'A'..'Z' || ch in 'a'..'z') {
-                    tokens += DictationToken.Letter(letterIndex++)
+                    tokens += DictationToken.Letter(
+                        index = letterIndex++,
+                        uppercase = ch in 'A'..'Z',
+                    )
                 } else {
                     tokens += DictationToken.Fixed(ch.toString())
                 }
@@ -172,8 +175,12 @@ object QuizDictationText {
 data class DictationWord(val tokens: List<DictationToken>)
 
 sealed interface DictationToken {
-    /** One editable slot; [index] is the position in the normalized answer. */
-    data class Letter(val index: Int) : DictationToken
+    /**
+     * One editable slot; [index] is the position in the normalized answer. [uppercase]
+     * follows the prompt's own spelling ("Ms", a sentence start) so the page can show
+     * the letter's real case without making the child type a case-sensitive answer.
+     */
+    data class Letter(val index: Int, val uppercase: Boolean = false) : DictationToken
 
     /** Punctuation rendered in place and never typed by the child. */
     data class Fixed(val text: String) : DictationToken

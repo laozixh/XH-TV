@@ -2,6 +2,7 @@ package com.acplus.tv.policy.web
 
 import android.content.Context
 import com.acplus.tv.guard.HomeGuardService
+import com.acplus.tv.policy.media.DictationSaveResult
 import com.acplus.tv.policy.media.OfficialAudioCatalog
 import com.acplus.tv.policy.media.OfficialAudioDownloader
 import com.acplus.tv.policy.media.OfficialMediaCatalog
@@ -314,6 +315,66 @@ object TvParentCenterActions {
 
     private fun bodyArrayString(array: JSONArray, index: Int): String =
         array.optString(index, "").trim()
+
+    /**
+     * The dictation page's whole draft: switch, key sound, optional music and volume.
+     * [memberId] is the kids-wallpaper session's explicitly bound child; null means the parent
+     * center's active child. Every field is type-checked here so the library can only fail on
+     * business rules (unknown/not-downloaded track, out-of-range volume).
+     */
+    fun saveDictationSounds(
+        context: Context,
+        memberId: String?,
+        body: JSONObject,
+    ): Outcome {
+        val enabled = body.opt("enabled") as? Boolean
+            ?: return ParentCenterActions.error("DICTATION_ENABLED_INVALID")
+        val sfxId = (body.opt("sfxId") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return ParentCenterActions.error("DICTATION_SFX_INVALID")
+        val musicId = (body.opt("musicId") as? String)?.trim()
+            ?: return ParentCenterActions.error("DICTATION_MUSIC_INVALID")
+        val volumeNumber = body.opt("volume") as? Number
+            ?: return ParentCenterActions.error("DICTATION_VOLUME_INVALID")
+        val volume = volumeNumber.toInt()
+        if (volumeNumber.toDouble() != volume.toDouble() ||
+            volume !in PolicyVideoLibrary.DICTATION_MIN_VOLUME..
+                PolicyVideoLibrary.DICTATION_MAX_VOLUME
+        ) {
+            return ParentCenterActions.error("DICTATION_VOLUME_INVALID")
+        }
+        val result = if (memberId == null) {
+            PolicyVideoLibrary.saveDictationSound(
+                context.applicationContext,
+                enabled,
+                sfxId,
+                musicId,
+                volume,
+            )
+        } else {
+            PolicyVideoLibrary.saveDictationSoundFor(
+                context.applicationContext,
+                memberId,
+                enabled,
+                sfxId,
+                musicId,
+                volume,
+            )
+        }
+        return when (result) {
+            DictationSaveResult.Ok ->
+                ParentCenterActions.ok("DICTATION_SAVED")
+            DictationSaveResult.SfxInvalid ->
+                ParentCenterActions.error("DICTATION_SFX_INVALID")
+            DictationSaveResult.MusicInvalid ->
+                ParentCenterActions.error("DICTATION_MUSIC_INVALID")
+            DictationSaveResult.VolumeInvalid ->
+                ParentCenterActions.error("DICTATION_VOLUME_INVALID")
+            DictationSaveResult.SubjectUnavailable ->
+                ParentCenterActions.error("DICTATION_SUBJECT_UNAVAILABLE")
+            DictationSaveResult.WriteFailed ->
+                ParentCenterActions.error("DICTATION_SAVE_FAILED")
+        }
+    }
 
     fun deleteMedia(context: Context, body: JSONObject): Outcome {
         val id = body.optString("id", "").trim()

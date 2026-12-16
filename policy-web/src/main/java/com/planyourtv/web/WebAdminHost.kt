@@ -36,6 +36,7 @@ enum class WebMediaAction {
     QUIZ,
     DELETE,
     SOUND,
+    DICTATION,
 }
 
 /** Write actions of the wallpaper background-music page. */

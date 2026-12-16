@@ -578,6 +578,7 @@
     <string name="policy_quiz_dictation_replay">Прослушать снова</string>
     <string name="policy_quiz_dictation_loading_audio">Загрузка аудио…</string>
     <string name="policy_quiz_dictation_audio_failed">Не удалось загрузить аудио. Повторите попытку.</string>
+    <string name="policy_quiz_speech_bing_failed">Озвучка Bing не работает. Включите DeepSeek или удалённое управление.</string>
     <string name="policy_quiz_dictation_clear">Очистить</string>
     <string name="policy_quiz_dictation_submit">Ответить</string>
     <string name="policy_quiz_dictation_your_answer">Ваш ответ</string>
@@ -593,4 +594,8 @@
     <string name="policy_quiz_dictation_keyboard_show">Клавиатура</string>
     <string name="policy_quiz_dictation_keyboard_hide">Скрыть</string>
     <string name="policy_quiz_dictation_physical_hint">Вводите с физической клавиатуры и нажмите Enter для ответа.</string>
+    <string name="policy_quiz_dictation_sound_on">Звук вкл</string>
+    <string name="policy_quiz_dictation_sound_off">Звук выкл</string>
+    <string name="policy_quiz_dictation_sound_on_desc">Звуки клавиш английского диктанта включены</string>
+    <string name="policy_quiz_dictation_sound_off_desc">Звуки клавиш английского диктанта выключены</string>
 </resources>

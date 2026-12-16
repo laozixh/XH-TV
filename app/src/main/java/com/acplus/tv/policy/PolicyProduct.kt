@@ -84,6 +84,8 @@ object PolicyProduct {
         PolicyVoicePlayer.install(context.applicationContext)
         // Read the source-entry display switch before Home builds its first list.
         SourceEntrySettings.install(context.applicationContext)
+        // Read the parent desktop's wallpaper-sound switch before Home builds its first film.
+        ParentWallpaperSoundSettings.install(context.applicationContext)
         // Read the system-entry/uninstall switch and resolve this brand's maker entries before
         // Home builds its first list.
         SystemEntrySettings.install(context.applicationContext)

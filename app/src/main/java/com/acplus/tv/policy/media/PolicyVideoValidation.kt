@@ -43,14 +43,22 @@ object PolicyVideoValidation {
 
     /**
      * Legacy cloud media plan limits and cached-page values. The local media library no longer
-     * caps a quiz intro (2026-12-10: it accepts the same material as the wallpaper); only the
-     * hosted/cloud plan builder and pages cached before the media-center page still read these.
+     * caps a quiz intro (2026-12-10: it accepts the same material as the wallpaper) or a
+     * wallpaper film (V66: free space is the only byte limit); only the hosted/cloud plan
+     * builder, the legacy parent-page route and pages cached before the media-center page
+     * still read these.
      */
     const val MAX_QUIZ_FILE_BYTES = 16L * 1024 * 1024
     const val MAX_WALLPAPER_FILE_BYTES = 128L * 1024 * 1024
 
-    /** One raw upload request. The typed checks in the library stay the real safety boundary. */
+    /** One raw upload request on the legacy parent page; it keeps the old 128 MiB behavior. */
     const val MAX_REQUEST_BYTES = MAX_WALLPAPER_FILE_BYTES
+
+    /**
+     * No fixed request cap for the kids-wallpaper media route (V66). The receiver still rejects
+     * before reading when the declared bytes do not fit beside its free-space reserve.
+     */
+    const val UNBOUNDED_REQUEST_BYTES = Long.MAX_VALUE
 
     const val MAX_OFFICIAL_FILE_BYTES = 20L * 1024 * 1024
     const val MAX_OFFICIAL_DURATION_MS = 15_000L

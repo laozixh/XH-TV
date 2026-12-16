@@ -578,6 +578,7 @@
     <string name="policy_quiz_dictation_replay">Прослухати ще раз</string>
     <string name="policy_quiz_dictation_loading_audio">Завантаження аудіо…</string>
     <string name="policy_quiz_dictation_audio_failed">Не вдалося завантажити аудіо. Спробуйте ще раз.</string>
+    <string name="policy_quiz_speech_bing_failed">Озвучення Bing не працює. Увімкніть DeepSeek або віддалене керування.</string>
     <string name="policy_quiz_dictation_clear">Очистити</string>
     <string name="policy_quiz_dictation_submit">Відповісти</string>
     <string name="policy_quiz_dictation_your_answer">Ваша відповідь</string>
@@ -593,4 +594,8 @@
     <string name="policy_quiz_dictation_keyboard_show">Клавіатура</string>
     <string name="policy_quiz_dictation_keyboard_hide">Сховати</string>
     <string name="policy_quiz_dictation_physical_hint">Вводьте з фізичної клавіатури й натисніть Enter, щоб відповісти.</string>
+    <string name="policy_quiz_dictation_sound_on">Звук увімк</string>
+    <string name="policy_quiz_dictation_sound_off">Звук вимк</string>
+    <string name="policy_quiz_dictation_sound_on_desc">Звуки клавіш англійського диктанту увімкнено</string>
+    <string name="policy_quiz_dictation_sound_off_desc">Звуки клавіш англійського диктанту вимкнено</string>
 </resources>

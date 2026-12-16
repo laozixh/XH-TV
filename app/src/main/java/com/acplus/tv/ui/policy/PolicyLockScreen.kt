@@ -109,6 +109,7 @@ import com.acplus.tv.apps.AppEntry
 import com.planyourtv.runtime.FamilyHub
 import com.acplus.tv.policy.PolicyHomeReady
 import com.planyourtv.runtime.LockLaunchPermit
+import com.acplus.tv.policy.ParentWallpaperSoundSettings
 import com.acplus.tv.policy.PolicyModeCoordinator
 import com.acplus.tv.policy.SourceEntrySettings
 import com.acplus.tv.policy.media.PolicyMediaKind
@@ -367,6 +368,11 @@ fun PolicyHomeGate(
     // The parent center is a full-screen overlay above this gate. It is a parent surface, so the
     // child wallpaper's music and rotation pause underneath it.
     val parentCenterVisible by PolicyProduct.parentCenterVisible.collectAsState()
+    // The parent desktop's own "My videos" wallpaper may play its soundtrack (the sound switch
+    // under "Keep playing" on the phone's Personalize page, default on). Child desktops,
+    // screensavers and the parent center stay silent.
+    val parentWallpaperSoundEnabled by ParentWallpaperSoundSettings.enabled.collectAsState()
+    val parentWallpaperSound = parentWallpaperSoundEnabled && !parentCenterVisible
     // The screensaver is composited inside HomeScreen, never above this gate. While a child gate
     // (lock desktop, focus intro/timer, fingerprint wait) covers Home, the idle timer can still
     // set vm.screensaverVisible; treating that invisible flag as "the screensaver is showing"
@@ -499,7 +505,10 @@ fun PolicyHomeGate(
         // unlock: hold the target wallpaper there instead of a black screen.
         preparing || childLoading ->
             DesktopPreparingScreen(childWallpaper = childWallpaper, childActive = childActive)
-        state.mode == PolicyMode.NONE -> PolicyHomeWithBadge(home)
+        state.mode == PolicyMode.NONE -> PolicyHomeWithBadge(
+            home,
+            wallpaperSound = parentWallpaperSound,
+        )
         state.mode == PolicyMode.LOCAL && state.setupRequired -> PolicySetupScreen(state)
         state.mode == PolicyMode.CLOUD &&
             state.guardState == GuardStatus.PARENT_OVERRIDE && !state.bound && !state.bindingDeferred ->
@@ -594,7 +603,14 @@ fun PolicyHomeGate(
         // so HomeViewModel hands Home only those tiles; a dedicated launcher would duplicate the
         // grid and break the desktop's look, focus and navigation. Control Center carries the
         // study-mode exit row, so the child is not stuck on the study desktop.
-        else -> PolicyHomeWithBadge(home, homeWallpaper, focusNames = childHome, childMenu = childHome)
+        else -> PolicyHomeWithBadge(
+            home,
+            homeWallpaper,
+            focusNames = childHome,
+            childMenu = childHome,
+            // Study mode is a child desktop: the owner's video wallpaper stays silent there.
+            wallpaperSound = parentWallpaperSound && !childHome,
+        )
     }
 }
 
@@ -642,6 +658,8 @@ private fun PolicyHomeWithBadge(
     /** True on the child's own Home (an enforced session or study mode): the tile menu then
      * leaves out the parent-only rows "Hide from Home" and "Open on boot". */
     childMenu: Boolean = false,
+    /** The parent desktop's "My videos" wallpaper sound switch; child surfaces keep it off. */
+    wallpaperSound: Boolean = false,
 ) {
     val badge: @Composable (Color) -> Unit = { foreground ->
         PolicyStatusPillBadge(foreground)
@@ -651,6 +669,7 @@ private fun PolicyHomeWithBadge(
         LocalPolicyHomeWallpaper provides wallpaper,
         LocalPolicyFocusNames provides focusNames,
         LocalChildMenu provides childMenu,
+        LocalParentWallpaperSound provides wallpaperSound,
     ) {
         home()
     }

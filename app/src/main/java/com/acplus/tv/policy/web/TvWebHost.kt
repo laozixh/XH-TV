@@ -304,6 +304,8 @@ class TvWebHost : WebHost {
         WebMediaAction.QUIZ -> TvParentCenterActions.saveQuizIntro(context, body)
         WebMediaAction.DELETE -> TvParentCenterActions.deleteMedia(context, body)
         WebMediaAction.SOUND -> TvParentCenterActions.setMediaSound(context, body)
+        WebMediaAction.DICTATION ->
+            TvParentCenterActions.saveDictationSounds(context, memberId = null, body = body)
     }
 
     override fun audioPlayback(context: Context, id: String): LocalMediaPlayback? =

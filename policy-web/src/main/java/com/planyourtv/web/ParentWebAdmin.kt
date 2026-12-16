@@ -63,7 +63,8 @@ object ParentWebAdmin {
         // route falls through to the other pages instead of failing the whole request.
         val installed = WebHostHolder.installedOrNull() ?: return null
         if (!path.startsWith("/api/parent/") && path != "/parent.js" && path != "/parent.css" &&
-            path != "/parent-kids-default.jpg" && path != PRESET_AVATAR_PATH
+            path != "/parent-kids-default.jpg" && path != PRESET_AVATAR_PATH &&
+            path != "/dictation-theme.png" && path != "/dictation-preview.mp3"
         ) {
             return null
         }
@@ -95,6 +96,21 @@ object ParentWebAdmin {
                         Response.Status.OK,
                         "image/jpeg",
                         context.assets.open("web/parent-kids-default.jpg").use { it.readBytes() },
+                    )
+                // The dictation pack is bundled with the app: its thumbnail and whole-song
+                // preview are public UI assets, not family data. Uploaded and cloud tracks
+                // still use the ticket-protected audio route.
+                session.method == Method.GET && path == "/dictation-theme.png" ->
+                    bytes(
+                        Response.Status.OK,
+                        "image/png",
+                        context.assets.open("web/dictation-theme.png").use { it.readBytes() },
+                    )
+                session.method == Method.GET && path == "/dictation-preview.mp3" ->
+                    bytes(
+                        Response.Status.OK,
+                        "audio/mpeg",
+                        context.assets.open("dictation-song/preview.mp3").use { it.readBytes() },
                     )
                 // Built-in portraits are public artwork, not family data. Serving them from
                 // the same bundled drawables keeps the phone and TV faces identical.
@@ -169,6 +185,10 @@ object ParentWebAdmin {
                     write(context, session) { host.mediaAction(context, WebMediaAction.WALLPAPER, it) }
                 session.method == Method.POST && path == "/api/parent/media/quiz" ->
                     write(context, session) { host.mediaAction(context, WebMediaAction.QUIZ, it) }
+                session.method == Method.POST && path == "/api/parent/media/dictation" ->
+                    write(context, session) {
+                        host.mediaAction(context, WebMediaAction.DICTATION, it)
+                    }
                 session.method == Method.POST && path == "/api/parent/media/delete" ->
                     write(context, session) { host.mediaAction(context, WebMediaAction.DELETE, it) }
                 session.method == Method.POST && path == "/api/parent/media/sound" ->
@@ -1179,6 +1199,7 @@ object ParentWebAdmin {
         "RECOVERY_INVALID" ->
             Response.Status.UNAUTHORIZED
         "TIMEOUT" -> Response.Status.INTERNAL_ERROR
+        "TV_ONLY" -> Response.Status.FORBIDDEN
         else -> Response.Status.BAD_REQUEST
     }
 

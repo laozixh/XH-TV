@@ -469,7 +469,7 @@
     <string name="policy_recovery_key">恢复码</string>
     <string name="policy_recovery_not_set">此电视未设置恢复码，请在手机端重置设备管理员密码。</string>
     <string name="policy_manual_phone_time">请在手机端配置下发时间。</string>
-    <string name="policy_quiz_phone_bank">请家长在手机 App「设备守护 → 电视设备 → planyourtv」中设置题库。</string>
+    <string name="policy_quiz_phone_bank">请家长在手机 App「设备守护 → 电视设备 → XH-TV」中设置题库。</string>
     <string name="policy_parent_recovery_hint">输入已保存的恢复码来设置新的设备管理员密码。</string>
     <string name="policy_recovery_open">使用恢复码</string>
     <string name="policy_parent_recovery_new">新设备管理员密码</string>
@@ -592,6 +592,7 @@
     <string name="policy_quiz_dictation_replay">重听</string>
     <string name="policy_quiz_dictation_loading_audio">正在加载音频…</string>
     <string name="policy_quiz_dictation_audio_failed">音频加载失败，请重试。</string>
+    <string name="policy_quiz_speech_bing_failed">Bing 语音调用失败，建议采用 DeepSeek 或者开启远程管理</string>
     <string name="policy_quiz_dictation_clear">清空</string>
     <string name="policy_quiz_dictation_submit">提交</string>
     <string name="policy_quiz_dictation_your_answer">你的答案</string>
@@ -607,4 +608,8 @@
     <string name="policy_quiz_dictation_keyboard_show">键盘</string>
     <string name="policy_quiz_dictation_keyboard_hide">隐藏</string>
     <string name="policy_quiz_dictation_physical_hint">可用实体键盘直接输入，按 Enter 确认。</string>
+    <string name="policy_quiz_dictation_sound_on">音效 开</string>
+    <string name="policy_quiz_dictation_sound_off">音效 关</string>
+    <string name="policy_quiz_dictation_sound_on_desc">英语听写键盘音效，当前开启</string>
+    <string name="policy_quiz_dictation_sound_off_desc">英语听写键盘音效，当前关闭</string>
 </resources>

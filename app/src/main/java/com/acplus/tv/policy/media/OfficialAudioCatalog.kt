@@ -28,6 +28,12 @@ data class OfficialAudioTrack(
     val bytes: Long,
     val sha256: String,
     val url: String,
+    /** [PolicyAudioKind]; absent in older manifests means wallpaper music. */
+    val kind: String = PolicyAudioKind.WALLPAPER,
+    /** Only meaningful for [PolicyAudioKind.KEYBOARD_SFX]. */
+    val pitched: Boolean = false,
+    /** Only meaningful for [PolicyAudioKind.KEYBOARD_MUSIC]. */
+    val bpm: Int? = null,
 )
 
 data class OfficialAudioCatalogData(
@@ -67,7 +73,10 @@ object OfficialAudioCatalog {
     private val idPattern = Regex("official:[a-z0-9-]{1,48}")
     private val packPattern = Regex("[A-Za-z0-9._-]{1,64}")
     private val shaPattern = Regex("[a-f0-9]{64}")
-    private val objectNamePattern = Regex("[a-f0-9]{64}\\.mp3")
+    // MP3 stays the default for music; keyboard SFX may be published as Ogg/Vorbis to avoid
+    // the MP3 decoder's encoder pre-roll on every key press.
+    private val objectNamePattern = Regex("[a-f0-9]{64}\\.(mp3|ogg)")
+    private val objectExtensions = setOf("mp3", "ogg")
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
@@ -335,6 +344,7 @@ object OfficialAudioCatalog {
         val bytes = root.requiredLong("bytes")
             ?.takeIf { it in 1..PolicyAudioLibrary.MAX_AUDIO_BYTES } ?: return null
         val sha = root.requiredString("sha256")?.takeIf { shaPattern.matches(it) } ?: return null
+        val audio = parsePolicyAudioFields(root) ?: return null
         val url = root.requiredString("url")?.let { officialObjectUrl(it, base, sha) }
             ?: return null
         return OfficialAudioTrack(
@@ -348,6 +358,9 @@ object OfficialAudioCatalog {
             bytes = bytes,
             sha256 = sha,
             url = url,
+            kind = audio.kind,
+            pitched = audio.pitched,
+            bpm = audio.bpm,
         )
     }
 
@@ -366,7 +379,10 @@ object OfficialAudioCatalog {
         // The manifest's pack names the current publishing batch, but a track added in an
         // earlier month stays valid; only the content-addressed object name is binding.
         if (parts.size != 2 || !packPattern.matches(parts[0])) return null
-        if (parts[1] != "$sha.mp3" || !objectNamePattern.matches(parts[1])) return null
+        val objectName = parts[1]
+        val extension = objectName.substringAfterLast('.', "")
+        if (extension !in objectExtensions || objectName != "$sha.$extension") return null
+        if (!objectNamePattern.matches(objectName)) return null
         return uri.toString()
     }
 
@@ -440,7 +456,20 @@ object OfficialAudioCatalog {
                             .put("durationMs", item.durationMs)
                             .put("bytes", item.bytes)
                             .put("sha256", item.sha256)
-                            .put("url", item.url),
+                            .put("url", item.url)
+                            .put("kind", item.kind)
+                            // Only write the field on the kind that owns it; the parser rejects
+                            // the other combinations by design.
+                            .apply {
+                                if (item.kind == PolicyAudioKind.KEYBOARD_SFX) {
+                                    put("pitched", item.pitched)
+                                }
+                                if (item.kind == PolicyAudioKind.KEYBOARD_MUSIC &&
+                                    item.bpm != null
+                                ) {
+                                    put("bpm", item.bpm)
+                                }
+                            },
                     )
                 }
             },

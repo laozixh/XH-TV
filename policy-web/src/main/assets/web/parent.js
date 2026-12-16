@@ -501,7 +501,7 @@
       personalizeHint: "云端片库、本地上传与默认壁纸",
       introVideoTitle: "闯关启动视频",
       introVideoHint: "仅保存在本机，不上传云端",
-      introVideoLimit: "MP4/MOV · H.264/H.265 等（需电视支持）· 单段 ≤128 MB，不限时长",
+      introVideoLimit: "MP4/MOV · H.264/H.265 等（需电视支持）· 不限时长，大小受电视剩余空间限制",
       introVideoBuiltin: "内置片头",
       introVideoActive: "当前使用",
       introVideoSetActive: "设为闯关片头",
@@ -1176,7 +1176,7 @@
       personalizeHint: "Cloud library, local uploads and the default wallpaper",
       introVideoTitle: "Quiz start video",
       introVideoHint: "Stored on this TV only; never uploaded",
-      introVideoLimit: "MP4/MOV · H.264/H.265, etc. (TV decoder required) · ≤128 MB each, any length",
+      introVideoLimit: "MP4/MOV · H.264/H.265, etc. (TV decoder required) · any length, limited by the TV's free space",
       introVideoBuiltin: "Built-in intro",
       introVideoActive: "In use",
       introVideoSetActive: "Use as quiz intro",
@@ -1851,7 +1851,7 @@
       personalizeHint: "Облачная видеотека, локальная загрузка и обои по умолчанию",
       introVideoTitle: "Видео начала теста",
       introVideoHint: "Хранится только на этом ТВ; не загружается в облако",
-      introVideoLimit: "MP4/MOV · H.264/H.265 и др. (нужен декодер ТВ) · ≤128 МБ, без ограничения длины",
+      introVideoLimit: "MP4/MOV · H.264/H.265 и др. (нужен декодер ТВ) · без ограничения длины, размер ограничен свободным местом ТВ",
       introVideoBuiltin: "Встроенное вступление",
       introVideoActive: "Используется",
       introVideoSetActive: "Сделать вступлением теста",
@@ -2526,7 +2526,7 @@
       personalizeHint: "Хмарна відеотека, локальне завантаження та типові шпалери",
       introVideoTitle: "Відео початку тесту",
       introVideoHint: "Зберігається лише на цьому ТБ; не завантажується в хмару",
-      introVideoLimit: "MP4/MOV · H.264/H.265 та ін. (потрібен декодер ТБ) · ≤128 МБ, без обмеження довжини",
+      introVideoLimit: "MP4/MOV · H.264/H.265 та ін. (потрібен декодер ТБ) · без обмеження тривалості, розмір обмежений вільним місцем ТБ",
       introVideoBuiltin: "Вбудований вступ",
       introVideoActive: "Використовується",
       introVideoSetActive: "Зробити вступом тесту",
@@ -3201,7 +3201,7 @@
       personalizeHint: "Бұлттық бейнекітапша, жергілікті жүктеу және әдепкі тұсқағаз",
       introVideoTitle: "Тест басталу бейнесі",
       introVideoHint: "Тек осы ТВ-де сақталады; бұлтқа жүктелмейді",
-      introVideoLimit: "MP4/MOV · H.264/H.265 және т.б. (ТВ декодері қажет) · ≤128 МБ, ұзақтығы шектелмейді",
+      introVideoLimit: "MP4/MOV · H.264/H.265 және т.б. (ТВ декодері қажет) · ұзақтығы шектелмейді, өлшемі ТВ-нің бос орнымен шектеледі",
       introVideoBuiltin: "Кірістірілген кіріспе",
       introVideoActive: "Қолданылуда",
       introVideoSetActive: "Тест кіріспесі ретінде қою",
@@ -5410,10 +5410,11 @@
   let personalizeView = "library";
   let wallpaperDraft = null;
   let quizDraft = null;
+  let dictationDraft = null;
   // The setup page keeps its two tabs fixed: visual assets and sound are separate surfaces,
   // while only the material list between them scrolls.
   let personalizeConfigTab = "visual";
-  const personalizeConfigScroll = { visual: 0, sound: 0 };
+  const personalizeConfigScroll = { visual: 0, sound: 0, dictation: 0 };
   // One inline player owns the card currently being previewed. Re-rendering the list (for a
   // selection) reattaches the same node instead of restarting the media.
   let configPlayback = null;
@@ -5479,10 +5480,222 @@
   const sensitiveTokens = Object.create(null);
   let sheetDismiss = null;
 
+  // The dictation sound card is newer than the main and control tables; keeping its texts
+  // here avoids five large edits inside TEXTS while sharing the same t() lookup.
+  const DICTATION_TEXTS = {
+    zh: {
+      dictationTitle: "英语听写键盘音效",
+      dictationHint: "云端音效，按需下载到电视本地",
+      dictationConfigTitle: "英语听写键盘音效",
+      dictationEnabledTitle: "开启键盘音效",
+      dictationEnabledHint: "关闭后听写页没有按键音效、背景乐曲和字母跳动",
+      dictationSfxTitle: "按键音效",
+      dictationSfxHint: "每个字母响一次；可弹音阶的音效会按字母位置变调",
+      dictationMusicTitle: "背景乐曲（可选）",
+      dictationMusicHint: "进入听写题后循环播放，讲题时自动压低",
+      dictationVolumeTitle: "音量",
+      dictationVolumeHint: "按键音效音量",
+      dictationVolumeValue: "{n}%",
+      dictationBuiltinName: "默认音效 · 叮咚",
+      dictationBuiltinHint: "内置，无需下载",
+      dictationPitched: "可弹音阶",
+      dictationBpm: "随节拍 {n} BPM",
+      dictationPreview: "试听按键音效",
+      dictationSfxNotReady: "这个音效还没下载，请先下载",
+      dictationPreviewUnavailable: "当前浏览器不能试听",
+      dictationNoSfx: "云端暂时没有按键音效，先用默认音效",
+      dictationNoMusic: "云端暂时没有背景乐曲",
+      dictationSave: "保存键盘音效",
+      dictationSaved: "已保存，下一题起生效",
+      dictationInvalid: "先选择一个已下载的音效/乐曲，再保存",
+      dictationUnsupported: "当前版本不支持听写键盘音效，请更新电视应用",
+      dictationRoleSfx: "听写音效",
+      dictationRoleMusic: "听写乐曲",
+      dictationOn: "已开启",
+      dictationOff: "已关闭",
+      dictationSummary: "{state} · {sfx}",
+      DICTATION_SFX_INVALID: "这个按键音效不可用，请重新选择",
+      DICTATION_MUSIC_INVALID: "这首乐曲还未下载或不可用，请重新选择",
+      DICTATION_VOLUME_INVALID: "音量设置无效",
+      DICTATION_ENABLED_INVALID: "开关状态无效",
+      DICTATION_SUBJECT_UNAVAILABLE: "当前孩子还没有准备好，请在电视上切换到他一次再试",
+      DICTATION_SAVE_FAILED: "保存失败，请重试",
+      DICTATION_SFX_MISSING: "选中的按键音效文件已丢失，请重新选择",
+      DICTATION_MUSIC_MISSING: "选中的乐曲文件已丢失，请重新选择",
+      DICTATION_SAVED: "已保存",
+    },
+    en: {
+      dictationTitle: "English dictation key sounds",
+      dictationHint: "Cloud sounds, downloaded to the TV on demand",
+      dictationConfigTitle: "English dictation key sounds",
+      dictationEnabledTitle: "Key sounds",
+      dictationEnabledHint: "When off, the dictation page has no key sounds, music or letter bounce",
+      dictationSfxTitle: "Key sound",
+      dictationSfxHint: "One sound per letter; pitched sounds change pitch by slot",
+      dictationMusicTitle: "Background music (optional)",
+      dictationMusicHint: "Loops during dictation; ducks while the word is read",
+      dictationVolumeTitle: "Volume",
+      dictationVolumeHint: "Key sound volume",
+      dictationVolumeValue: "{n}%",
+      dictationBuiltinName: "Default sound · Ding",
+      dictationBuiltinHint: "Built in, no download needed",
+      dictationPitched: "Pitched",
+      dictationBpm: "{n} BPM",
+      dictationPreview: "Preview key sound",
+      dictationSfxNotReady: "Download this sound before previewing it",
+      dictationPreviewUnavailable: "This browser cannot preview audio",
+      dictationNoSfx: "No cloud key sounds yet; the default sound is used",
+      dictationNoMusic: "No cloud background music yet",
+      dictationSave: "Save key sounds",
+      dictationSaved: "Saved; applies from the next question",
+      dictationInvalid: "Choose a downloaded sound and music first",
+      dictationUnsupported: "This version does not support dictation key sounds; update the TV app",
+      dictationRoleSfx: "Dictation sound",
+      dictationRoleMusic: "Dictation music",
+      dictationOn: "On",
+      dictationOff: "Off",
+      dictationSummary: "{state} · {sfx}",
+      DICTATION_SFX_INVALID: "This key sound is unavailable; choose another",
+      DICTATION_MUSIC_INVALID: "This music track is not downloaded or unavailable; choose another",
+      DICTATION_VOLUME_INVALID: "Invalid volume",
+      DICTATION_ENABLED_INVALID: "Invalid switch state",
+      DICTATION_SUBJECT_UNAVAILABLE: "This child is not ready; switch to them on the TV once and try again",
+      DICTATION_SAVE_FAILED: "Save failed; try again",
+      DICTATION_SFX_MISSING: "The selected key sound file is missing; choose another",
+      DICTATION_MUSIC_MISSING: "The selected music file is missing; choose another",
+      DICTATION_SAVED: "Saved",
+    },
+    ru: {
+      dictationTitle: "Звуки клавиш диктанта",
+      dictationHint: "Облачные звуки и музыка скачиваются на телевизор по запросу",
+      dictationConfigTitle: "Звуки клавиш диктанта",
+      dictationEnabledTitle: "Звуки клавиш",
+      dictationEnabledHint: "Когда выключено, на странице диктанта нет звуков, музыки и подпрыгивания букв",
+      dictationSfxTitle: "Звук клавиши",
+      dictationSfxHint: "Один звук на букву; у звуков с высотой меняется высота тона по позиции",
+      dictationMusicTitle: "Фоновая музыка (необязательно)",
+      dictationMusicHint: "Играет во время диктанта и приглушается при чтении слова",
+      dictationVolumeTitle: "Громкость",
+      dictationVolumeHint: "Общая для звуков клавиш и музыки",
+      dictationVolumeValue: "{n}%",
+      dictationBuiltinName: "Звук по умолчанию · Динь",
+      dictationBuiltinHint: "Встроен, скачивать не нужно",
+      dictationPitched: "Со сменой высоты",
+      dictationBpm: "{n} BPM",
+      dictationPreview: "Прослушать звук клавиши",
+      dictationSfxNotReady: "Сначала скачайте этот звук",
+      dictationPreviewUnavailable: "Этот браузер не может воспроизвести аудио",
+      dictationNoSfx: "Облачных звуков клавиш пока нет; используется звук по умолчанию",
+      dictationNoMusic: "Облачной фоновой музыки пока нет",
+      dictationSave: "Сохранить звуки клавиш",
+      dictationSaved: "Сохранено; применится со следующего вопроса",
+      dictationInvalid: "Сначала выберите скачанный звук и музыку",
+      dictationUnsupported: "Эта версия не поддерживает звуки клавиш диктанта; обновите приложение на телевизоре",
+      dictationRoleSfx: "Звук диктанта",
+      dictationRoleMusic: "Музыка диктанта",
+      dictationOn: "Вкл",
+      dictationOff: "Выкл",
+      dictationSummary: "{state} · {sfx}",
+      DICTATION_SFX_INVALID: "Этот звук недоступен; выберите другой",
+      DICTATION_MUSIC_INVALID: "Эта музыка не скачана или недоступна; выберите другую",
+      DICTATION_VOLUME_INVALID: "Неверная громкость",
+      DICTATION_ENABLED_INVALID: "Неверное состояние переключателя",
+      DICTATION_SUBJECT_UNAVAILABLE: "Ребёнок ещё не готов; переключитесь на него на телевизоре и повторите",
+      DICTATION_SAVE_FAILED: "Не удалось сохранить; повторите",
+      DICTATION_SFX_MISSING: "Файл выбранного звука потерян; выберите другой",
+      DICTATION_MUSIC_MISSING: "Файл выбранной музыки потерян; выберите другую",
+      DICTATION_SAVED: "Сохранено",
+    },
+    uk: {
+      dictationTitle: "Звуки клавіш диктанту",
+      dictationHint: "Хмарні звуки й музика завантажуються на телевізор на вимогу",
+      dictationConfigTitle: "Звуки клавіш диктанту",
+      dictationEnabledTitle: "Звуки клавіш",
+      dictationEnabledHint: "Коли вимкнено, на сторінці диктанту немає звуків, музики та підстрибування літер",
+      dictationSfxTitle: "Звук клавіші",
+      dictationSfxHint: "Один звук на літеру; у звуків із висотою висота тону змінюється за позицією",
+      dictationMusicTitle: "Фонова музика (необов'язково)",
+      dictationMusicHint: "Грає під час диктанту й приглушується під час читання слова",
+      dictationVolumeTitle: "Гучність",
+      dictationVolumeHint: "Спільна для звуків клавіш і музики",
+      dictationVolumeValue: "{n}%",
+      dictationBuiltinName: "Звук за замовчуванням · Дзінь",
+      dictationBuiltinHint: "Вбудований, завантажувати не потрібно",
+      dictationPitched: "Зі зміною висоти",
+      dictationBpm: "{n} BPM",
+      dictationPreview: "Прослухати звук клавіші",
+      dictationSfxNotReady: "Спершу завантажте цей звук",
+      dictationPreviewUnavailable: "Цей браузер не може відтворити аудіо",
+      dictationNoSfx: "Хмарних звуків клавіш ще немає; використовується звук за замовчуванням",
+      dictationNoMusic: "Хмарної фонової музики ще немає",
+      dictationSave: "Зберегти звуки клавіш",
+      dictationSaved: "Збережено; застосується з наступного питання",
+      dictationInvalid: "Спершу виберіть завантажений звук і музику",
+      dictationUnsupported: "Ця версія не підтримує звуки клавіш диктанту; оновіть застосунок на телевізорі",
+      dictationRoleSfx: "Звук диктанту",
+      dictationRoleMusic: "Музика диктанту",
+      dictationOn: "Увімк",
+      dictationOff: "Вимк",
+      dictationSummary: "{state} · {sfx}",
+      DICTATION_SFX_INVALID: "Цей звук недоступний; виберіть інший",
+      DICTATION_MUSIC_INVALID: "Ця музика не завантажена або недоступна; виберіть іншу",
+      DICTATION_VOLUME_INVALID: "Неправильна гучність",
+      DICTATION_ENABLED_INVALID: "Неправильний стан перемикача",
+      DICTATION_SUBJECT_UNAVAILABLE: "Дитина ще не готова; перемкніться на неї на телевізорі й повторіть",
+      DICTATION_SAVE_FAILED: "Не вдалося зберегти; повторіть",
+      DICTATION_SFX_MISSING: "Файл вибраного звуку втрачено; виберіть інший",
+      DICTATION_MUSIC_MISSING: "Файл вибраної музики втрачено; виберіть іншу",
+      DICTATION_SAVED: "Збережено",
+    },
+    kk: {
+      dictationTitle: "Ағылшын диктантының перне дыбыстары",
+      dictationHint: "Бұлтты дыбыстар мен музыка теледидарға сұраныс бойынша жүктеледі",
+      dictationConfigTitle: "Ағылшын диктантының перне дыбыстары",
+      dictationEnabledTitle: "Перне дыбыстары",
+      dictationEnabledHint: "Өшірулі болса, диктант бетінде дыбыс, музыка және әріптердің секіруі жоқ",
+      dictationSfxTitle: "Перне дыбысы",
+      dictationSfxHint: "Әр әріпке бір дыбыс; биіктігі бар дыбыстар позицияға қарай биіктігін өзгертеді",
+      dictationMusicTitle: "Фондық музыка (міндетті емес)",
+      dictationMusicHint: "Диктант кезінде қайталанады, сөз оқылғанда басылады",
+      dictationVolumeTitle: "Дыбыс деңгейі",
+      dictationVolumeHint: "Перне дыбыстары мен музыкаға ортақ",
+      dictationVolumeValue: "{n}%",
+      dictationBuiltinName: "Әдепкі дыбыс · Дың",
+      dictationBuiltinHint: "Кірістірілген, жүктеудің қажеті жоқ",
+      dictationPitched: "Биіктігі өзгеретін",
+      dictationBpm: "{n} BPM",
+      dictationPreview: "Перне дыбысын тыңдау",
+      dictationSfxNotReady: "Алдымен осы дыбысты жүктеңіз",
+      dictationPreviewUnavailable: "Бұл браузер аудионы ойната алмайды",
+      dictationNoSfx: "Бұлтта перне дыбыстары әзірге жоқ; әдепкі дыбыс қолданылады",
+      dictationNoMusic: "Бұлтта фондық музыка әзірге жоқ",
+      dictationSave: "Перне дыбыстарын сақтау",
+      dictationSaved: "Сақталды; келесі сұрақтан бастап қолданылады",
+      dictationInvalid: "Алдымен жүктелген дыбыс пен музыканы таңдаңыз",
+      dictationUnsupported: "Бұл нұсқа диктант перне дыбыстарын қолдамайды; теледидардағы қолданбаны жаңартыңыз",
+      dictationRoleSfx: "Диктант дыбысы",
+      dictationRoleMusic: "Диктант музыкасы",
+      dictationOn: "Қосулы",
+      dictationOff: "Өшірулі",
+      dictationSummary: "{state} · {sfx}",
+      DICTATION_SFX_INVALID: "Бұл перне дыбысы қолжетімсіз; басқасын таңдаңыз",
+      DICTATION_MUSIC_INVALID: "Бұл музыка жүктелмеген немесе қолжетімсіз; басқасын таңдаңыз",
+      DICTATION_VOLUME_INVALID: "Дыбыс деңгейі жарамсыз",
+      DICTATION_ENABLED_INVALID: "Ауыстырғыш күйі жарамсыз",
+      DICTATION_SUBJECT_UNAVAILABLE: "Бала әлі дайын емес; теледидарда оған ауысып, қайталаңыз",
+      DICTATION_SAVE_FAILED: "Сақтау мүмкін болмады; қайталаңыз",
+      DICTATION_SFX_MISSING: "Таңдалған перне дыбысының файлы жоғалған; басқасын таңдаңыз",
+      DICTATION_MUSIC_MISSING: "Таңдалған музыка файлы жоғалған; басқасын таңдаңыз",
+      DICTATION_SAVED: "Сақталды",
+    },
+  };
+
   function t(key, vars) {
     const table = TEXTS[lang] || TEXTS.en;
     const control = CONTROL_TEXTS[lang] || CONTROL_TEXTS.en;
-    let value = table[key] || control[key] || TEXTS.en[key] || CONTROL_TEXTS.en[key] || key;
+    const dictation = DICTATION_TEXTS[lang] || DICTATION_TEXTS.en;
+    let value = table[key] || control[key] || dictation[key] ||
+      TEXTS.en[key] || CONTROL_TEXTS.en[key] || DICTATION_TEXTS.en[key] || key;
     if (vars) {
       for (const name of Object.keys(vars)) {
         value = value.split("{" + name + "}").join(String(vars[name]));
@@ -6712,7 +6925,8 @@
   function render() {
     if (!rootOpen || rootSuspended) return;
     const configSurface = subpage === "personalize" &&
-      (personalizeView === "wallpaper" || personalizeView === "quiz");
+      (personalizeView === "wallpaper" || personalizeView === "quiz" ||
+        personalizeView === "dictation");
     const rootNode = $(ROOT_ID);
     if (rootNode) rootNode.classList.toggle("parent-media-config-root", configSurface);
     if (!configSurface) resetConfigPreview();
@@ -10977,6 +11191,7 @@
     personalizeView = "library";
     wallpaperDraft = null;
     quizDraft = null;
+    dictationDraft = null;
     mediaSheetMode = null;
     mediaSheetId = null;
     mediaDownloadWatch = null;
@@ -11068,7 +11283,8 @@
   }
 
   function renderPersonalize() {
-    if (personalizeView === "wallpaper" || personalizeView === "quiz") {
+    if (personalizeView === "wallpaper" || personalizeView === "quiz" ||
+        personalizeView === "dictation") {
       renderPersonalizeConfig();
       return;
     }
@@ -11126,6 +11342,7 @@
     const current = el("div", "parent-card parent-media-modules");
     current.appendChild(mediaModuleRow("quiz"));
     current.appendChild(mediaModuleRow("lock"));
+    current.appendChild(dictationModuleRow());
     content.appendChild(current);
     const timing = el("p", "parent-media-timing-note");
     timing.appendChild(el("span", "parent-media-note-icon", "◷"));
@@ -11803,6 +12020,10 @@
   }
 
   /** A complete file on the TV: a local upload or a verified cloud download. */
+  function audioKindOf(item) {
+    return item && typeof item.kind === "string" ? item.kind : "wallpaper";
+  }
+
   function audioIsPlayable(item) {
     if (!item) return false;
     if (item.source === "local") return true;
@@ -11814,28 +12035,39 @@
     return audioCloudBusy(item);
   }
 
-  /** Where this track is currently used, in the two role labels the setup pages reuse. */
+  /** Where this track is currently used; the setup pages and the delete warning reuse it. */
   function audioRoleLabels(item) {
     const roles = Array.isArray(item && item.roles) ? item.roles : [];
-    return roles.map((role) => role === "quiz"
-      ? t("mediaAudioUsageQuiz")
-      : t("mediaAudioUsageWallpaper"));
+    return roles.map((role) => {
+      if (role === "quiz") return t("mediaAudioUsageQuiz");
+      if (role === "dictation-sfx") return t("dictationRoleSfx");
+      if (role === "dictation-music") return t("dictationRoleMusic");
+      return t("mediaAudioUsageWallpaper");
+    });
   }
 
-  /** Every ready track, local uploads first; used by both setup pages, never saved here. */
+  /**
+   * Every ready wallpaper-music track, local uploads first; used by the wallpaper and quiz
+   * setup pages, never saved here. Keyboard SFX/music have their own card and must not leak
+   * into these pickers.
+   */
   function mediaReadyAudioItems() {
     const seen = new Set();
     const items = [];
-    mediaAudioItems().filter(audioIsPlayable).forEach((item) => {
-      if (seen.has(item.id)) return;
-      seen.add(item.id);
-      items.push(item);
-    });
-    mediaAudioCloudItems().filter(audioIsPlayable).forEach((item) => {
-      if (seen.has(item.id)) return;
-      seen.add(item.id);
-      items.push(item);
-    });
+    mediaAudioItems()
+      .filter((item) => audioKindOf(item) === "wallpaper" && audioIsPlayable(item))
+      .forEach((item) => {
+        if (seen.has(item.id)) return;
+        seen.add(item.id);
+        items.push(item);
+      });
+    mediaAudioCloudItems()
+      .filter((item) => audioKindOf(item) === "wallpaper" && audioIsPlayable(item))
+      .forEach((item) => {
+        if (seen.has(item.id)) return;
+        seen.add(item.id);
+        items.push(item);
+      });
     return items;
   }
 
@@ -11893,6 +12125,12 @@
     card.appendChild(cover);
     const meta = el("div", "parent-media-audio-card-meta");
     meta.appendChild(el("span", "parent-media-audio-card-source", mediaSourceText(item)));
+    const kind = audioKindOf(item);
+    if (kind !== "wallpaper") {
+      meta.appendChild(el("span", null, kind === "keyboard-sfx"
+        ? t("dictationRoleSfx")
+        : t("dictationRoleMusic")));
+    }
     meta.appendChild(el("span", null, audioMetaText(item)));
     card.appendChild(meta);
     const label = mediaName(item) + " · " + t("mediaKindAudio") + " · " + marker.label;
@@ -12063,6 +12301,139 @@
     return node;
   }
 
+  // ------------------------------------------------------------ dictation sound
+
+  function dictationState() {
+    return (snap && snap.media && snap.media.dictation) || null;
+  }
+
+  function dictationStoredState() {
+    const data = dictationState();
+    if (!data) return null;
+    const sfx = data.sfx || {};
+    const music = data.music || {};
+    const volume = Number(data.volume);
+    return {
+      enabled: data.enabled !== false,
+      sfxId: typeof sfx.id === "string" && sfx.id ? sfx.id : "builtin:ding",
+      musicId: typeof music.id === "string" ? music.id : "",
+      volume: Number.isFinite(volume)
+        ? Math.round(Math.max(0, Math.min(100, volume)))
+        : 40,
+    };
+  }
+
+  function dictationDraftFromStored() {
+    const stored = dictationStoredState();
+    return stored ? {
+      enabled: stored.enabled,
+      sfxId: stored.sfxId,
+      musicId: "",
+      volume: stored.volume,
+    } : null;
+  }
+
+  function dictationSfxItems() {
+    return mediaAudioCloudItems().filter((item) => item.kind === "keyboard-sfx");
+  }
+
+  function dictationMusicItems() {
+    return mediaAudioCloudItems().filter((item) => item.kind === "keyboard-music");
+  }
+
+  function dictationSfxItem(id) {
+    return dictationSfxItems().find((item) => item.id === id) || null;
+  }
+
+  function dictationMusicItem(id) {
+    return dictationMusicItems().find((item) => item.id === id) || null;
+  }
+
+  function dictationSfxName(id) {
+    if (!id || id === "builtin:ding") return t("dictationBuiltinName");
+    const item = dictationSfxItem(id);
+    return item ? mediaName(item) : id;
+  }
+
+  function dictationMusicName(id) {
+    if (!id) return t("audioNone");
+    const item = dictationMusicItem(id);
+    return item ? mediaName(item) : id;
+  }
+
+  function dictationSfxReady(id) {
+    if (!id || id === "builtin:ding") return true;
+    const item = dictationSfxItem(id);
+    return Boolean(item) && audioIsPlayable(item);
+  }
+
+  function dictationMusicReady(id) {
+    if (!id || id === "none") return true;
+    const item = dictationMusicItem(id);
+    return Boolean(item) && audioIsPlayable(item);
+  }
+
+  function dictationDraftValid() {
+    if (!dictationDraft) return false;
+    const volume = Number(dictationDraft.volume);
+    return dictationSfxReady(dictationDraft.sfxId) &&
+      dictationMusicReady(dictationDraft.musicId) &&
+      Number.isInteger(volume) && volume >= 0 && volume <= 100;
+  }
+
+  function normalizeDictationDraft() {
+    if (!dictationDraft) dictationDraft = dictationDraftFromStored();
+    if (!dictationDraft) return null;
+    const volume = Number(dictationDraft.volume);
+    dictationDraft.volume = Number.isFinite(volume)
+      ? Math.round(Math.max(0, Math.min(100, volume)))
+      : 0;
+    return dictationDraft;
+  }
+
+  function dictationConfigDirty() {
+    if (!dictationDraft) return false;
+    const stored = dictationStoredState();
+    if (!stored) return false;
+    return dictationDraft.enabled !== stored.enabled ||
+      dictationDraft.sfxId !== stored.sfxId ||
+      dictationDraft.volume !== stored.volume;
+  }
+
+  function dictationModuleRow() {
+    const state = dictationStoredState();
+    const node = el("button", "parent-row parent-media-module-row");
+    node.type = "button";
+    const sfx = state ? dictationSfxItem(state.sfxId) : null;
+    const guzhengTheme = Boolean(sfx && sfx.source === "local" &&
+      Number(sfx.segments) > 0);
+    const thumb = el("div", "parent-media-module-thumb parent-media-audio-cover");
+    if (guzhengTheme) {
+      const img = el("img", "parent-media-img");
+      img.alt = "";
+      img.src = "dictation-theme.png";
+      thumb.appendChild(img);
+    } else {
+      thumb.appendChild(el("span", "parent-media-audio-glyph", "♪"));
+    }
+    node.appendChild(thumb);
+    const main = el("div", "parent-row-main");
+    main.appendChild(el("span", "parent-row-title", t("dictationTitle")));
+    main.appendChild(el("span", "parent-row-sub", state
+      ? t("dictationSummary", {
+        state: state.enabled ? t("dictationOn") : t("dictationOff"),
+        sfx: dictationSfxName(state.sfxId),
+      })
+      : t("dictationUnsupported")));
+    node.appendChild(main);
+    const action = el("span", "parent-media-module-action");
+    action.appendChild(el("span", "parent-media-module-action-label", t("mediaChange")));
+    action.appendChild(el("span", "chevron", "›"));
+    node.appendChild(action);
+    node.addEventListener("click", openDictationConfig);
+    return node;
+  }
+
   // ------------------------------------------------------------ setup page drafts
 
   function wallpaperStoredState() {
@@ -12124,6 +12495,7 @@
         quizDraft.audioEnabled !== stored.audioEnabled ||
         (quizDraft.audioId || "") !== (stored.audioId || "");
     }
+    if (personalizeView === "dictation") return dictationConfigDirty();
     return false;
   }
 
@@ -12135,6 +12507,7 @@
     personalizeConfigScroll.sound = 0;
     wallpaperDraft = wallpaperDraftFromStored();
     quizDraft = null;
+    dictationDraft = null;
     personalizeView = "wallpaper";
     clearNotices();
     render();
@@ -12149,10 +12522,33 @@
     personalizeConfigScroll.sound = 0;
     quizDraft = quizDraftFromStored();
     wallpaperDraft = null;
+    dictationDraft = null;
     personalizeView = "quiz";
     clearNotices();
     render();
     window.scrollTo({ top: 0 });
+  }
+
+  function openDictationConfig() {
+    if (!snap || !snap.media) return;
+    if (!dictationState()) {
+      setNotice(t("dictationUnsupported"), true);
+      return;
+    }
+    resetConfigPreview();
+    dictationDraft = dictationDraftFromStored();
+    wallpaperDraft = null;
+    quizDraft = null;
+    personalizeView = "dictation";
+    clearNotices();
+    render();
+    window.scrollTo({ top: 0 });
+    // The cloud list is fetched only when this page needs it; an offline TV keeps showing
+    // whatever is already downloaded.
+    const catalog = mediaAudio().catalog || {};
+    if (catalog.configured !== false && catalog.state !== "READY" && !catalog.refreshing) {
+      refreshAudioLibrary();
+    }
   }
 
   function backToMediaLibrary() {
@@ -12160,6 +12556,7 @@
     personalizeView = "library";
     wallpaperDraft = null;
     quizDraft = null;
+    dictationDraft = null;
     render();
   }
 
@@ -12183,6 +12580,7 @@
     personalizeView = "library";
     wallpaperDraft = null;
     quizDraft = null;
+    dictationDraft = null;
     mediaKind = kind;
     if (kind === "audio") {
       const catalog = mediaAudio().catalog || {};
@@ -12201,7 +12599,8 @@
     const previousBody = root.querySelector(".parent-media-config-body");
     if (previousBody) {
       const previousTab = previousBody.getAttribute("data-config-tab");
-      if (previousTab === "visual" || previousTab === "sound") {
+      if (previousTab === "visual" || previousTab === "sound" ||
+          previousTab === "dictation") {
         personalizeConfigScroll[previousTab] = previousBody.scrollTop;
       }
     }
@@ -12210,11 +12609,19 @@
       // whether it was playing so the same element can resume in its new card.
       configPlayback.wasPlaying = !configPlayback.node.paused && !configPlayback.node.ended;
     }
-    if (personalizeConfigTab !== "sound") personalizeConfigTab = "visual";
+    const dictation = personalizeView === "dictation";
+    if (!dictation && personalizeConfigTab !== "sound") personalizeConfigTab = "visual";
     const wallpaper = personalizeView === "wallpaper";
-    const title = t(wallpaper ? "mediaWallpaperConfigTitle" : "mediaQuizConfigTitle");
+    const title = t(dictation
+      ? "dictationConfigTitle"
+      : wallpaper ? "mediaWallpaperConfigTitle" : "mediaQuizConfigTitle");
     let state = t("mediaSourceDefault");
-    if (wallpaper && wallpaperDraft && wallpaperDraft.ids.length) {
+    if (dictation && dictationDraft) {
+      state = t("dictationSummary", {
+        state: dictationDraft.enabled ? t("dictationOn") : t("dictationOff"),
+        sfx: dictationSfxName(dictationDraft.sfxId),
+      });
+    } else if (wallpaper && wallpaperDraft && wallpaperDraft.ids.length) {
       state = t("mediaConfigVisualCount", { n: wallpaperDraft.ids.length });
     } else if (!wallpaper && quizDraft && quizDraft.visualId) {
       const item = mediaItem(quizDraft.visualId);
@@ -12228,33 +12635,52 @@
     const barState = bar.querySelector(".parent-bar-state");
     if (barState) barState.classList.add("is-media");
     head.appendChild(bar);
-    head.appendChild(configTabBar());
+    // The dictation page has one scroll surface; the visual/sound tabs belong to the two
+    // media setup pages only.
+    if (!dictation) head.appendChild(configTabBar());
     head.appendChild(noticeArea());
     shell.appendChild(head);
 
     // Only this middle region scrolls. The title, tabs and save bar stay in place.
     const body = el("div", "parent-media-config-body");
-    body.setAttribute("data-config-tab", personalizeConfigTab);
-    body.appendChild(el("p", "parent-hint parent-media-config-preview-hint",
-      t("mediaConfigPreviewHint")));
-    if (wallpaper) renderWallpaperConfigPage(body);
-    else renderQuizConfigPage(body);
+    const bodyTab = dictation ? "dictation" : personalizeConfigTab;
+    body.setAttribute("data-config-tab", bodyTab);
+    if (dictation) {
+      body.appendChild(el("p", "parent-hint parent-media-config-preview-hint",
+        t("dictationHint")));
+      renderDictationConfigPage(body);
+    } else {
+      body.appendChild(el("p", "parent-hint parent-media-config-preview-hint",
+        t("mediaConfigPreviewHint")));
+      if (wallpaper) renderWallpaperConfigPage(body);
+      else renderQuizConfigPage(body);
+    }
     shell.appendChild(body);
 
-    const valid = wallpaper ? wallpaperDraftValid() : quizDraftValid();
-    shell.appendChild(configSaveFooter(valid, personalizeConfigDirty(), mediaCanEdit(),
-      t(wallpaper ? "mediaConfigSaveWallpaper" : "mediaConfigSaveQuiz"),
-      wallpaper ? saveWallpaperConfig : saveQuizConfig,
-      wallpaper ? t("mediaSoundUnavailable") : t("mediaQuizAudioRequired")));
+    const valid = dictation
+      ? dictationDraftValid()
+      : wallpaper ? wallpaperDraftValid() : quizDraftValid();
+    shell.appendChild(configSaveFooter(
+      valid,
+      personalizeConfigDirty(),
+      mediaCanEdit(),
+      t(dictation
+        ? "dictationSave"
+        : wallpaper ? "mediaConfigSaveWallpaper" : "mediaConfigSaveQuiz"),
+      dictation ? saveDictationConfig : wallpaper ? saveWallpaperConfig : saveQuizConfig,
+      t(dictation
+        ? "dictationInvalid"
+        : wallpaper ? "mediaSoundUnavailable" : "mediaQuizAudioRequired"),
+    ));
     root.appendChild(shell);
     // The root itself is no longer the scroller here; a stale library scrollTop would
     // otherwise clip the fixed title before the first layout pass.
     root.scrollTop = 0;
 
-    const remembered = Math.max(0, Number(personalizeConfigScroll[personalizeConfigTab]) || 0);
+    const remembered = Math.max(0, Number(personalizeConfigScroll[bodyTab]) || 0);
     body.scrollTop = remembered;
     body.addEventListener("scroll", () => {
-      personalizeConfigScroll[personalizeConfigTab] = body.scrollTop;
+      personalizeConfigScroll[bodyTab] = body.scrollTop;
     }, { passive: true });
 
     if (configPlayback && (!configPlayback.stage || !configPlayback.stage.isConnected)) {
@@ -12694,6 +13120,10 @@
     node.preload = "metadata";
     node.setAttribute("controlsList", "nodownload");
     node.setAttribute("aria-label", mediaName(item));
+    // A bundled dictation pack ships its whole-song preview as a public static asset. It has
+    // no ticket, so src and play() can run inside the tap handler; the ticket route below is
+    // still the only path for uploaded and cloud tracks.
+    const previewUrl = typeof item.previewUrl === "string" ? item.previewUrl.trim() : "";
     const player = {
       id: item.id,
       kind: "audio",
@@ -12739,6 +13169,10 @@
     });
     node.addEventListener("error", () => {
       if (configPlayback !== player) return;
+      if (previewUrl) {
+        configSetPlayerError(player, t("mediaPlayUnavailable"));
+        return;
+      }
       if (!player.retried) {
         player.retried = true;
         load();
@@ -12746,7 +13180,13 @@
       }
       configSetPlayerError(player, t("mediaPlayUnavailable"));
     });
-    load();
+    if (previewUrl) {
+      node.src = previewUrl;
+      node.load();
+      playConfigPlayer(player);
+    } else {
+      load();
+    }
     return player;
   }
 
@@ -12985,6 +13425,201 @@
       }
     }
     content.appendChild(audioSection);
+  }
+
+  function dictationBuiltinRow(selected, canEdit, onPick, onPreview) {
+    const row = el("div", "parent-config-audio" + (selected ? " is-selected" : ""));
+    const main = button("", "parent-config-audio-main", onPreview);
+    main.setAttribute("aria-label", t("mediaConfigPlayAction"));
+    main.appendChild(el("span", "parent-config-audio-mark", "▶"));
+    const text = el("span", "parent-config-audio-text");
+    text.appendChild(el("span", "parent-config-audio-name", t("dictationBuiltinName")));
+    text.appendChild(el("span", "parent-config-audio-sub",
+      t("dictationBuiltinHint") + " · " + t("dictationPitched")));
+    main.appendChild(text);
+    row.appendChild(main);
+    row.appendChild(configSelectControl(selected, 0, !canEdit, onPick, false));
+    return row;
+  }
+
+  function dictationDownloadMarker(item) {
+    if (audioIsBusy(item)) {
+      const percent = Number(item.download && item.download.percent) || 0;
+      return t("audioStateDownloading", { percent });
+    }
+    const state = audioCloudState(item);
+    if (state === "FAILED") return t("audioRetry");
+    if (state === "UPDATE_AVAILABLE") return t("audioUpdate");
+    if (audioIsPlayable(item)) return t("audioReady");
+    return t("audioDownload");
+  }
+
+  /** One cloud dictation asset. Tapping downloads it first, then previews a local copy. */
+  function dictationAudioRow(item, selected, canEdit, onPick, onPreview) {
+    const active = configPlayback && configPlayback.kind === "audio" &&
+      configPlayback.id === item.id;
+    const playable = audioIsPlayable(item);
+    const busy = audioIsBusy(item);
+    const needsUpdate = item.source !== "local" &&
+      audioCloudState(item) === "UPDATE_AVAILABLE";
+    const row = el("div", "parent-config-audio" + (selected ? " is-selected" : "") +
+      (active ? " is-active" : ""));
+    const main = button("", "parent-config-audio-main", () => {
+      if (playable && !needsUpdate) {
+        onPreview();
+        return;
+      }
+      if (!canEdit || busy) return;
+      audioDownloadWatch = item.id;
+      mediaWrite("/api/parent/media/audio/download", { id: item.id }, "audioDownloadStarted");
+    });
+    main.setAttribute("aria-label", playable
+      ? (active ? t("mediaConfigPauseAction") : t("mediaConfigPlayAction"))
+      : dictationDownloadMarker(item));
+    const mark = el("span", "parent-config-audio-mark",
+      active ? "❚❚" : playable ? "▶" : busy ? "…" : "↓");
+    main.appendChild(mark);
+    const text = el("span", "parent-config-audio-text");
+    text.appendChild(el("span", "parent-config-audio-name", mediaName(item)));
+    const details = [mediaSourceText(item), audioMetaText(item)];
+    if (item.kind === "keyboard-sfx" && item.pitched) details.push(t("dictationPitched"));
+    if (item.kind === "keyboard-music" && Number(item.bpm)) {
+      details.push(t("dictationBpm", { n: Number(item.bpm) }));
+    }
+    if (!playable) details.push(dictationDownloadMarker(item));
+    text.appendChild(el("span", "parent-config-audio-sub", details.join(" · ")));
+    main.appendChild(text);
+    row.appendChild(main);
+    row.appendChild(configSelectControl(selected, 0, !canEdit || !playable, onPick, false));
+    if (busy) {
+      const progress = el("div", "parent-config-audio-progress");
+      const bar = el("div", "parent-progress-track");
+      const fill = el("div", "parent-progress-fill");
+      fill.style.width = (Number(item.download && item.download.percent) || 0) + "%";
+      bar.appendChild(fill);
+      progress.appendChild(bar);
+      row.appendChild(progress);
+    }
+    if (active) row.appendChild(configAudioStage(configPlayback));
+    return row;
+  }
+
+  function dictationVolumeRow(draft, canEdit) {
+    const wrap = el("div", "parent-media-interval");
+    wrap.appendChild(el("span", "parent-media-interval-label", t("dictationVolumeTitle")));
+    const choices = el("div", "parent-media-interval-options");
+    const minus = button("−", "parent-media-interval-chip", () => {
+      draft.volume = Math.max(0, draft.volume - 5);
+      render();
+    });
+    minus.disabled = !canEdit || draft.volume <= 0;
+    const value = el("span", "parent-media-interval-label",
+      t("dictationVolumeValue", { n: draft.volume }));
+    const plus = button("+", "parent-media-interval-chip", () => {
+      draft.volume = Math.min(100, draft.volume + 5);
+      render();
+    });
+    plus.disabled = !canEdit || draft.volume >= 100;
+    choices.appendChild(minus);
+    choices.appendChild(value);
+    choices.appendChild(plus);
+    wrap.appendChild(choices);
+    return wrap;
+  }
+
+  function playDictationBuiltinPreview(volume) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) {
+      setNotice(t("dictationPreviewUnavailable"), true);
+      return;
+    }
+    const context = new Ctx();
+    const now = context.currentTime;
+    const master = context.createGain();
+    master.gain.value = Math.max(0, Math.min(1, Number(volume) / 100)) * 0.7;
+    master.connect(context.destination);
+    [[880, 0.72], [1760, 0.22], [2640, 0.06]].forEach(([frequency, level]) => {
+      const oscillator = context.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(level, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.start(now);
+      oscillator.stop(now + 0.56);
+    });
+    setTimeout(() => {
+      try { context.close(); } catch (_) { /* already closed */ }
+    }, 800);
+  }
+
+  function previewDictationItem(item, volume) {
+    toggleConfigAudioPreview(item);
+    if (configPlayback && configPlayback.kind === "audio" &&
+        configPlayback.id === item.id && configPlayback.node) {
+      configPlayback.node.volume = Math.max(0, Math.min(1, Number(volume) / 100));
+    }
+  }
+
+  function renderDictationConfigPage(content) {
+    const data = dictationState();
+    const draft = normalizeDictationDraft();
+    if (!data || !draft) {
+      content.appendChild(el("div", "parent-empty", t("dictationUnsupported")));
+      return;
+    }
+    const canEdit = mediaCanEdit();
+    if (data.error) {
+      content.appendChild(el("div", "parent-media-notice", t(String(data.error))));
+    }
+
+    const sfxSection = configBlock(t("dictationSfxTitle"), t("dictationSfxHint"));
+    const sfxList = el("div", "parent-config-audio-list");
+    sfxList.appendChild(dictationBuiltinRow(
+      draft.sfxId === "builtin:ding",
+      canEdit,
+      () => {
+        draft.sfxId = "builtin:ding";
+        render();
+      },
+      () => playDictationBuiltinPreview(draft.volume),
+    ));
+    const sfxItems = dictationSfxItems();
+    sfxItems.forEach((item) => {
+      sfxList.appendChild(dictationAudioRow(
+        item,
+        draft.sfxId === item.id,
+        canEdit,
+        () => {
+          draft.sfxId = item.id;
+          render();
+        },
+        () => previewDictationItem(item, draft.volume),
+      ));
+    });
+    sfxSection.appendChild(sfxList);
+    if (!sfxItems.length) {
+      sfxSection.appendChild(el("p", "parent-hint", t("dictationNoSfx")));
+    }
+    content.appendChild(sfxSection);
+
+    const volumeSection = configBlock(t("dictationVolumeTitle"), t("dictationVolumeHint"));
+    volumeSection.appendChild(dictationVolumeRow(draft, canEdit));
+    content.appendChild(volumeSection);
+  }
+
+  async function saveDictationConfig() {
+    if (!dictationDraft || !dictationDraftValid() || !dictationConfigDirty()) return;
+    const ok = await mediaWrite("/api/parent/media/dictation", {
+      enabled: dictationDraft.enabled,
+      sfxId: dictationDraft.sfxId,
+      musicId: "none",
+      volume: dictationDraft.volume,
+    }, "dictationSaved");
+    if (ok) backToMediaLibrary();
   }
 
   async function saveWallpaperConfig() {
@@ -13507,7 +14142,7 @@
           })));
     }
     if (!canEdit) scroll.appendChild(el("p", "parent-hint", t("readOnlyCloud")));
-    if (playable && canEdit && !fromConfig) {
+    if (playable && canEdit && !fromConfig && item.deletable !== false) {
       const cloudDownload = item.source !== "local";
       const deleteLabel = cloudDownload ? t("audioDeleteDownload") : t("audioDelete");
       const remove = button(deleteLabel, "parent-media-delete-action", () => {
@@ -14331,9 +14966,8 @@
     clearNotices();
     const media = snap.media || {};
     const limits = media.limits || {};
-    // Local videos are limited by size and the decoder only; their duration is unrestricted.
-    // The TV still reserves free space and enforces the same cap server-side.
-    const videoLimit = Number(limits.maxWallpaperFileBytes) || 128 * 1024 * 1024;
+    // Local videos have no fixed size cap since V66: the TV's free space (minus its reserve)
+    // is the limit, and the receiver enforces the same rule server-side. Images keep their cap.
     const imageLimit = Number(limits.maxImageUploadBytes) || 12 * 1024 * 1024;
     const firstImage = /\.(jpe?g|png|webp)$/i.test(files[0].name || "");
     mediaSource = "local";
@@ -14370,9 +15004,20 @@
         uploadState.errors.push(t("mediaImageTooLarge"));
         continue;
       }
-      if (isVideo && file.size > videoLimit) {
-        uploadState.errors.push(t("introVideoTooLarge"));
-        continue;
+      if (isVideo) {
+        // Re-read inside the loop: each uploaded file refreshes the snapshot, so the next
+        // video sees the remaining space rather than the space at the start of the batch.
+        const currentLimits = ((snap.media || {}).limits) || {};
+        const freeBytes = Number(currentLimits.localFreeBytes);
+        const keepFree = Number(currentLimits.localKeepFreeBytes) || 0;
+        // A page cached before V66 has no localFreeBytes and keeps its old 128 MiB fallback.
+        const videoRoom = Number.isFinite(freeBytes)
+          ? Math.max(0, freeBytes - keepFree)
+          : (Number(currentLimits.maxWallpaperFileBytes) || 128 * 1024 * 1024);
+        if (file.size > videoRoom) {
+          uploadState.errors.push(t("introVideoNoSpace"));
+          continue;
+        }
       }
       try {
         const response = await host.upload(

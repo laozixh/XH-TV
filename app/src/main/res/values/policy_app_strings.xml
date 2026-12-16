@@ -592,6 +592,7 @@
     <string name="policy_quiz_dictation_replay">Replay</string>
     <string name="policy_quiz_dictation_loading_audio">Loading audio…</string>
     <string name="policy_quiz_dictation_audio_failed">Audio failed to load. Try again.</string>
+    <string name="policy_quiz_speech_bing_failed">Bing speech failed. Try DeepSeek or turn on remote management.</string>
     <string name="policy_quiz_dictation_clear">Clear</string>
     <string name="policy_quiz_dictation_submit">Submit</string>
     <string name="policy_quiz_dictation_your_answer">Your answer</string>
@@ -607,4 +608,8 @@
     <string name="policy_quiz_dictation_keyboard_show">Keyboard</string>
     <string name="policy_quiz_dictation_keyboard_hide">Hide</string>
     <string name="policy_quiz_dictation_physical_hint">Type on a physical keyboard and press Enter to submit.</string>
+    <string name="policy_quiz_dictation_sound_on">Sound on</string>
+    <string name="policy_quiz_dictation_sound_off">Sound off</string>
+    <string name="policy_quiz_dictation_sound_on_desc">English dictation key sounds are on</string>
+    <string name="policy_quiz_dictation_sound_off_desc">English dictation key sounds are off</string>
 </resources>

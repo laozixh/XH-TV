@@ -93,6 +93,7 @@ import com.acplus.tv.ProductTraits
 import com.acplus.tv.R
 import com.acplus.tv.quiz.AndroidReadAloudRecorder
 import com.acplus.tv.quiz.QuizChallenge
+import com.acplus.tv.quiz.QuizSpeechFailure
 import com.acplus.tv.quiz.QuizSpeechPlayer
 import com.acplus.tv.quiz.ReadAloudClipPlayer
 import com.acplus.tv.quiz.TencentSoeClient
@@ -207,8 +208,10 @@ internal fun QuizReadAloudQuestionPage(
     val playing by clipPlayer.playing.collectAsState()
     val playbackFailed by clipPlayer.failed.collectAsState()
     // The prompt's own reading speaks through the shared quiz player, the
-    // same control every other kind puts in the corner.
+    // same control every other kind puts in the corner. A silent prompt
+    // explains itself immediately left of that control, not under the card.
     val speaking by QuizSpeechPlayer.speaking.collectAsState()
+    val speechFailure by QuizSpeechPlayer.failure.collectAsState()
 
     var phase by remember(item.questionId) {
         mutableStateOf(
@@ -866,6 +869,11 @@ internal fun QuizReadAloudQuestionPage(
             onExit = ::leave,
         )
         Spacer(Modifier.height(8.dp))
+        val failureHint = when (speechFailure) {
+            QuizSpeechFailure.BING -> stringResource(R.string.policy_quiz_speech_bing_failed)
+            QuizSpeechFailure.OTHER -> stringResource(R.string.policy_quiz_dictation_audio_failed)
+            null -> null
+        }
         val titleRow: @Composable () -> Unit = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -876,11 +884,25 @@ internal fun QuizReadAloudQuestionPage(
                     style = Type.Headline.copy(color = Palette.Orange),
                 )
                 Spacer(Modifier.width(10.dp))
-                BasicText(
-                    stringResource(R.string.policy_quiz_read_prompt_hint),
-                    style = Type.Caption.copy(color = Palette.SecondaryLabel),
-                    modifier = Modifier.weight(1f),
-                )
+                // A failed prompt keeps its retry control; the reason sits
+                // beside that control instead of below the prompt card.
+                if (failureHint != null) {
+                    BasicText(
+                        failureHint,
+                        style = Type.Caption.copy(
+                            color = Palette.Orange,
+                            textAlign = TextAlign.End,
+                        ),
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    BasicText(
+                        stringResource(R.string.policy_quiz_read_prompt_hint),
+                        style = Type.Caption.copy(color = Palette.SecondaryLabel),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 // The replay lives in the same corner as every other quiz
                 // kind's read control instead of a pill under the prompt card.
@@ -905,15 +927,9 @@ internal fun QuizReadAloudQuestionPage(
         val status = when (phase) {
             ReadAloudPhase.PERMISSION ->
                 stringResource(R.string.policy_quiz_read_permission_required)
-            ReadAloudPhase.READY -> stringResource(
-                // A failed prompt keeps its retry pill; the status line says
-                // why the replay is offered instead of hiding the failure.
-                if (promptFailed) {
-                    R.string.policy_quiz_dictation_audio_failed
-                } else {
-                    R.string.policy_quiz_read_tap_hint
-                },
-            )
+            // The prompt's failure reason lives beside the corner speaker; the
+            // status line always returns to the recording instruction.
+            ReadAloudPhase.READY -> stringResource(R.string.policy_quiz_read_tap_hint)
             ReadAloudPhase.RECORDING -> stringResource(R.string.policy_quiz_read_recording_hint)
             ReadAloudPhase.CHECKING -> stringResource(R.string.policy_quiz_read_checking)
             ReadAloudPhase.REVIEW -> stringResource(

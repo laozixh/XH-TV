@@ -3,6 +3,7 @@ package com.acplus.tv.policy.media
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.util.Log
 import com.acplus.tv.quiz.QuizIntroVideo
 import com.acplus.tv.quiz.QuizIntroVideoEntry
 import org.json.JSONArray
@@ -50,6 +51,42 @@ data class PolicyQuizIntro(
     val audioEnabled: Boolean = false,
 ) {
     val customAudio: Boolean get() = audioEnabled && audio != null
+}
+
+/**
+ * One child's dictation sound setup.
+ *
+ * [sfxId] is either the bundled [DICTATION_BUILTIN_SFX] or a verified local download of a
+ * `keyboard-sfx` catalogue entry. [music] is the optional looping `keyboard-music` track.
+ * Missing or wrong-kind files are reported through [error] and resolve to a null file, never
+ * to another track: the child hears no key sound / no music instead of somebody else's choice.
+ */
+data class DictationSoundConfig(
+    val enabled: Boolean,
+    val sfxId: String,
+    val sfxPitched: Boolean,
+    val sfxFile: java.io.File?,
+    val sfxTrack: OfficialAudioTrack?,
+    /** The raw stored music selection, even while its file is missing. */
+    val musicId: String?,
+    val music: PolicyAudioEntry?,
+    val musicBpm: Int?,
+    val volume: Int,
+    /** False while the active mode has no child identity; the page then cannot persist. */
+    val subjectAvailable: Boolean,
+    val error: String?,
+    /** True when [sfxId] names an ordered clip pack that the dictation page plays itself. */
+    val sfxSequence: Boolean = false,
+)
+
+/** Result of one dictation-sound save, mapped to the web page's explicit error codes. */
+sealed class DictationSaveResult {
+    data object Ok : DictationSaveResult()
+    data object SfxInvalid : DictationSaveResult()
+    data object MusicInvalid : DictationSaveResult()
+    data object VolumeInvalid : DictationSaveResult()
+    data object SubjectUnavailable : DictationSaveResult()
+    data object WriteFailed : DictationSaveResult()
 }
 
 /**
@@ -116,6 +153,7 @@ sealed class PolicyMediaSubject {
  * library of files itself stays shared; only the selections are scoped.
  */
 object PolicyVideoLibrary {
+    private const val TAG = "PolicyVideoLibrary"
     private const val PREFS = "quiz-intro"
     private const val SCHEMA_KEY = "media_schema"
     private const val SCHEMA = 1
@@ -126,6 +164,18 @@ object PolicyVideoLibrary {
     private const val LOCK_AUDIO_KEY = "lock_audio"
     private const val QUIZ_AUDIO_KEY = "quiz_audio"
     private const val QUIZ_AUDIO_ENABLED_KEY = "quiz_audio_enabled"
+    private const val DICTATION_ENABLED_KEY = "dictation_sound_enabled"
+    private const val DICTATION_SFX_KEY = "dictation_sfx_id"
+    private const val DICTATION_MUSIC_KEY = "dictation_music_id"
+    private const val DICTATION_VOLUME_KEY = "dictation_sound_volume"
+
+    /** The bundled, always-available key sound; no download and no network dependency. */
+    const val DICTATION_BUILTIN_SFX = "builtin:ding"
+    const val DICTATION_MUSIC_NONE = "none"
+    const val DICTATION_DEFAULT_VOLUME = 40
+    const val DICTATION_MIN_VOLUME = 0
+    const val DICTATION_MAX_VOLUME = 100
+    const val DICTATION_VOLUME_STEP = 5
 
     /** The page offers these bounds; the API rejects anything outside them. */
     const val WALLPAPER_MAX_ITEMS = 20
@@ -218,9 +268,19 @@ object PolicyVideoLibrary {
     private fun isQuizAudioEnabledKey(key: String): Boolean =
         key == QUIZ_AUDIO_ENABLED_KEY || key.startsWith(QUIZ_AUDIO_ENABLED_KEY + ":")
 
-    /** A music selection in either consumer: the wallpaper rotation or the quiz intro. */
+    private fun isDictationSfxKey(key: String): Boolean =
+        key == DICTATION_SFX_KEY || key.startsWith(DICTATION_SFX_KEY + ":")
+
+    private fun isDictationMusicKey(key: String): Boolean =
+        key == DICTATION_MUSIC_KEY || key.startsWith(DICTATION_MUSIC_KEY + ":")
+
+    /**
+     * A music selection in any consumer: the wallpaper rotation, the quiz intro or either
+     * dictation layer. Deleting a shared file must clear and preserve all of them.
+     */
     private fun isAudioSelectionKey(key: String): Boolean =
-        isLockAudioKey(key) || isQuizAudioKey(key)
+        isLockAudioKey(key) || isQuizAudioKey(key) ||
+            isDictationSfxKey(key) || isDictationMusicKey(key)
 
     /**
      * Child surfaces listen for role/sound/rotation edits, including another member's change.
@@ -367,6 +427,273 @@ object PolicyVideoLibrary {
             ?.let { PolicyAudioLibrary.entry(context, it) }
         val enabled = prefs.getBoolean(memberKey(QUIZ_AUDIO_ENABLED_KEY, memberId), false)
         return PolicyQuizIntro(visual = visual, audio = audio, audioEnabled = enabled && audio != null)
+    }
+
+    /**
+     * The active child's dictation sound setup. Reads only that child's keys; when the active
+     * mode has no identity yet, nothing is borrowed and the page receives the product defaults
+     * marked as non-persistable.
+     */
+    fun dictationSound(context: Context): DictationSoundConfig {
+        val subject = readSubject(context)
+        return when (subject) {
+            is PolicyMediaSubject.Local ->
+                dictationSoundFor(context, subject.userId, subjectAvailable = true)
+            is PolicyMediaSubject.Cloud ->
+                dictationSoundFor(context, subject.storageKey, subjectAvailable = true)
+            PolicyMediaSubject.Unavailable, PolicyMediaSubject.DeviceLegacy -> {
+                Log.i(TAG, "dictation sound: no child subject, using built-in defaults")
+                dictationSoundFor(context, memberId = null, subjectAvailable = false)
+            }
+        }
+    }
+
+    internal fun dictationSoundFor(
+        context: Context,
+        memberId: String?,
+        subjectAvailable: Boolean,
+    ): DictationSoundConfig {
+        if (!subjectAvailable) {
+            return DictationSoundConfig(
+                enabled = true,
+                sfxId = DICTATION_BUILTIN_SFX,
+                sfxPitched = true,
+                sfxFile = null,
+                sfxTrack = null,
+                musicId = null,
+                music = null,
+                musicBpm = null,
+                volume = DICTATION_DEFAULT_VOLUME,
+                subjectAvailable = false,
+                error = null,
+            )
+        }
+        ensureMigrated(context)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean(memberKey(DICTATION_ENABLED_KEY, memberId), true)
+
+        var error: String? = null
+        val storedSfx = prefs.getString(memberKey(DICTATION_SFX_KEY, memberId), null)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: DICTATION_BUILTIN_SFX
+        var sfxFile: java.io.File? = null
+        var sfxTrack: OfficialAudioTrack? = null
+        var sfxPitched = false
+        var sfxSequence = false
+        // This runs on the main thread with the dictation page. Only read the manifest id;
+        // verifying every clip belongs to the IO-thread load.
+        val localPackId = DictationSequencePackLoader.peekId(context)
+        if (storedSfx == DICTATION_BUILTIN_SFX) {
+            sfxPitched = true
+        } else if (localPackId != null && storedSfx == localPackId) {
+            // The local sequence pack is already on this device; the page plays its clips.
+            sfxPitched = false
+            sfxSequence = true
+        } else {
+            val local = OfficialAudioStore.read(context, storedSfx)
+            when {
+                local == null -> {
+                    error = "DICTATION_SFX_MISSING"
+                    Log.e(TAG, "dictation sfx is selected but its local file is missing: $storedSfx")
+                }
+                local.track.kind != PolicyAudioKind.KEYBOARD_SFX -> {
+                    error = "DICTATION_SFX_INVALID"
+                    Log.e(TAG, "dictation sfx points at a non-sfx track: $storedSfx")
+                }
+                else -> {
+                    sfxFile = local.file
+                    sfxTrack = local.track
+                    sfxPitched = local.track.pitched
+                }
+            }
+        }
+
+        val storedMusic = prefs.getString(memberKey(DICTATION_MUSIC_KEY, memberId), null)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it != DICTATION_MUSIC_NONE }
+        var music: PolicyAudioEntry? = null
+        var musicBpm: Int? = null
+        if (storedMusic != null) {
+            val entry = PolicyAudioLibrary.entry(context, storedMusic)
+            when {
+                entry == null -> {
+                    if (error == null) error = "DICTATION_MUSIC_MISSING"
+                    Log.e(TAG, "dictation music is selected but its local file is missing: $storedMusic")
+                }
+                entry.kind != PolicyAudioKind.KEYBOARD_MUSIC -> {
+                    if (error == null) error = "DICTATION_MUSIC_INVALID"
+                    Log.e(TAG, "dictation music points at a non-music track: $storedMusic")
+                }
+                else -> {
+                    music = entry
+                    musicBpm = entry.bpm
+                }
+            }
+        }
+
+        val storedVolume = prefs.getInt(
+            memberKey(DICTATION_VOLUME_KEY, memberId),
+            DICTATION_DEFAULT_VOLUME,
+        )
+        val volume = if (storedVolume in DICTATION_MIN_VOLUME..DICTATION_MAX_VOLUME) {
+            storedVolume
+        } else {
+            Log.e(TAG, "dictation sound volume is out of range: $storedVolume")
+            if (error == null) error = "DICTATION_VOLUME_INVALID"
+            0
+        }
+
+        return DictationSoundConfig(
+            enabled = enabled,
+            sfxId = storedSfx,
+            sfxPitched = sfxPitched,
+            sfxFile = sfxFile,
+            sfxTrack = sfxTrack,
+            musicId = storedMusic,
+            music = music,
+            musicBpm = musicBpm,
+            volume = volume,
+            subjectAvailable = true,
+            error = error,
+            sfxSequence = sfxSequence,
+        )
+    }
+
+    /**
+     * The child page's bottom-left switch. The switch is per child; a device-wide or missing
+     * subject refuses the write instead of writing a bare key another build could read.
+     */
+    fun setDictationSoundEnabled(context: Context, enabled: Boolean): Boolean {
+        val subject = readSubject(context)
+        val memberId = when (subject) {
+            is PolicyMediaSubject.Local -> subject.userId
+            is PolicyMediaSubject.Cloud -> subject.storageKey
+            PolicyMediaSubject.Unavailable, PolicyMediaSubject.DeviceLegacy -> {
+                Log.e(TAG, "dictation switch has no child subject")
+                return false
+            }
+        }
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(memberKey(DICTATION_ENABLED_KEY, memberId), enabled)
+            .commit()
+    }
+
+    /** Device-wide save used by the parent center's own page. */
+    fun saveDictationSound(
+        context: Context,
+        enabled: Boolean,
+        sfxId: String,
+        musicId: String,
+        volume: Int,
+    ): DictationSaveResult {
+        val subject = readSubject(context)
+        val memberId = when (subject) {
+            is PolicyMediaSubject.Local -> subject.userId
+            is PolicyMediaSubject.Cloud -> subject.storageKey
+            PolicyMediaSubject.Unavailable, PolicyMediaSubject.DeviceLegacy -> {
+                Log.e(TAG, "dictation save has no child subject")
+                return DictationSaveResult.SubjectUnavailable
+            }
+        }
+        return saveDictationSoundFor(context, memberId, enabled, sfxId, musicId, volume)
+    }
+
+    /**
+     * One atomic save for the kids-wallpaper session's explicitly bound child. Every field is
+     * validated before the single commit, so the child never gets a music track with the old
+     * key sound or a volume from a half-applied draft.
+     */
+    internal fun saveDictationSoundFor(
+        context: Context,
+        memberId: String?,
+        enabled: Boolean,
+        sfxId: String,
+        musicId: String,
+        volume: Int,
+    ): DictationSaveResult {
+        if (memberId.isNullOrBlank()) return DictationSaveResult.SubjectUnavailable
+        if (volume !in DICTATION_MIN_VOLUME..DICTATION_MAX_VOLUME) {
+            return DictationSaveResult.VolumeInvalid
+        }
+        ensureMigrated(context)
+        val sfx = sfxId.trim()
+        val localPack = (DictationSequencePackLoader.load(context) as? LocalPackResult.Ready)?.pack
+        val sfxValid = sfx == DICTATION_BUILTIN_SFX ||
+            (localPack != null && sfx == localPack.id) || run {
+                val local = OfficialAudioStore.read(context, sfx)
+                local != null && local.track.kind == PolicyAudioKind.KEYBOARD_SFX
+            }
+        if (!sfxValid) return DictationSaveResult.SfxInvalid
+        val music = musicId.trim()
+        val musicValid = music.isEmpty() || music == DICTATION_MUSIC_NONE || run {
+            val entry = PolicyAudioLibrary.entry(context, music)
+            entry != null && entry.kind == PolicyAudioKind.KEYBOARD_MUSIC
+        }
+        if (!musicValid) return DictationSaveResult.MusicInvalid
+
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(memberKey(DICTATION_ENABLED_KEY, memberId), enabled)
+            .putString(memberKey(DICTATION_SFX_KEY, memberId), sfx)
+            .putInt(memberKey(DICTATION_VOLUME_KEY, memberId), volume)
+        if (music.isEmpty() || music == DICTATION_MUSIC_NONE) {
+            editor.remove(memberKey(DICTATION_MUSIC_KEY, memberId))
+        } else {
+            editor.putString(memberKey(DICTATION_MUSIC_KEY, memberId), music)
+        }
+        return if (editor.commit()) DictationSaveResult.Ok else DictationSaveResult.WriteFailed
+    }
+
+    private fun dictationJson(config: DictationSoundConfig): JSONObject {
+        val builtin = config.sfxId == DICTATION_BUILTIN_SFX
+        val sfxSource = when {
+            builtin -> "builtin"
+            config.sfxSequence -> "local"
+            else -> "official"
+        }
+        val musicSource = if (config.musicId != null) "official" else "none"
+        return JSONObject()
+            .put("enabled", config.enabled)
+            .put(
+                "sfx",
+                JSONObject()
+                    .put("id", config.sfxId)
+                    .put(
+                        "name",
+                        config.sfxTrack?.name
+                            ?: if (builtin) "Ding" else JSONObject.NULL,
+                    )
+                    .put("source", sfxSource)
+                    .put("ready", builtin || config.sfxFile != null || config.sfxSequence)
+                    .put("pitched", config.sfxPitched),
+            )
+            .put(
+                "music",
+                JSONObject()
+                    .put("id", config.musicId ?: JSONObject.NULL)
+                    .put("name", config.music?.let { PolicyAudioLibrary.displayName(it.name) }
+                        ?: JSONObject.NULL)
+                    .put("source", musicSource)
+                    .put("ready", config.music != null)
+                    .put("bpm", config.musicBpm ?: JSONObject.NULL),
+            )
+            .put("volume", config.volume)
+            .put(
+                "builtinSfx",
+                JSONObject()
+                    .put("id", DICTATION_BUILTIN_SFX)
+                    .put("name", "Ding"),
+            )
+            .put(
+                "limits",
+                JSONObject()
+                    .put("volumeMin", DICTATION_MIN_VOLUME)
+                    .put("volumeMax", DICTATION_MAX_VOLUME)
+                    .put("volumeStep", DICTATION_VOLUME_STEP),
+            )
+            .put("subjectAvailable", config.subjectAvailable)
+            .put("error", config.error ?: JSONObject.NULL)
     }
 
     /** The first item is the film/shape shown until the rotation advances. */
@@ -1151,12 +1478,20 @@ object PolicyVideoLibrary {
             .getBoolean(memberKey(QUIZ_AUDIO_ENABLED_KEY, memberId), false) &&
             quizAudio != null
         val downloadedAudio = audioDownloads.associateBy { it.id }
+        val dictation = dictationSoundFor(context, memberId, subjectAvailable = true)
+        // The built-in sound has no library entry, so only a downloaded SFX gets a usage badge.
+        val dictationSfxId = dictation.sfxId
+            .takeIf { it != DICTATION_BUILTIN_SFX }
+        val dictationMusicId = dictation.musicId
         val audioArray = JSONArray()
         audioEntries.forEach { entry ->
             audioArray.put(
                 JSONObject()
                     .put("id", entry.id)
                     .put("source", entry.source)
+                    .put("kind", entry.kind)
+                    .put("pitched", entry.pitched)
+                    .put("bpm", entry.bpm ?: JSONObject.NULL)
                     .put("name", PolicyAudioLibrary.displayName(entry.name))
                     .put("nameEn", PolicyAudioLibrary.displayName(entry.name))
                     .put("sizeBytes", entry.sizeBytes)
@@ -1164,7 +1499,16 @@ object PolicyVideoLibrary {
                     .put("createdAt", entry.createdAt)
                     .put("selected", entry.id == selectedAudio?.id)
                     .put("quizSelected", entry.id == quizAudio?.id)
-                    .put("roles", audioRolesJson(entry.id, selectedAudio, quizAudio)),
+                    .put(
+                        "roles",
+                        audioRolesJson(
+                            entry.id,
+                            selectedAudio,
+                            quizAudio,
+                            dictationSfxId,
+                            dictationMusicId,
+                        ),
+                    ),
             )
         }
 
@@ -1174,12 +1518,42 @@ object PolicyVideoLibrary {
         audioCatalog?.tracks?.forEach { track ->
             cloudSeen += track.id
             cloudAudioArray.put(
-                audioCloudJson(track, downloadedAudio[track.id], selectedAudio, quizAudio),
+                audioCloudJson(
+                    track,
+                    downloadedAudio[track.id],
+                    selectedAudio,
+                    quizAudio,
+                    dictationSfxId,
+                    dictationMusicId,
+                ),
             )
         }
         // A downloaded track removed from the catalogue stays visible and playable offline.
         audioDownloads.filter { it.id !in cloudSeen }.forEach { local ->
-            cloudAudioArray.put(audioCloudJson(local.track, local, selectedAudio, quizAudio))
+            cloudAudioArray.put(
+                audioCloudJson(
+                    local.track,
+                    local,
+                    selectedAudio,
+                    quizAudio,
+                    dictationSfxId,
+                    dictationMusicId,
+                ),
+            )
+        }
+        // The developer-pushed prototype pack is a normal selectable SFX entry, not a
+        // hidden override; it disappears from the page as soon as its directory is gone.
+        val localPack = (DictationSequencePackLoader.load(context) as? LocalPackResult.Ready)?.pack
+        if (localPack != null) {
+            cloudAudioArray.put(
+                localPackAudioJson(
+                    localPack,
+                    selectedAudio,
+                    quizAudio,
+                    dictationSfxId,
+                    dictationMusicId,
+                ),
+            )
         }
         return JSONObject()
             .put("catalog", OfficialMediaCatalog.snapshot(context, autoRefreshCatalog))
@@ -1211,6 +1585,7 @@ object PolicyVideoLibrary {
                             ?: JSONObject.NULL,
                     ),
             )
+            .put("dictation", dictationJson(dictation))
             .put(
                 "audio",
                 JSONObject()
@@ -1236,6 +1611,10 @@ object PolicyVideoLibrary {
                     // Neither library has a count or total-byte quota; the page only needs the
                     // per-file limits and the free-space guard below.
                     .put("localKeepFreeBytes", QuizIntroVideo.KEEP_FREE_BYTES)
+                    // Free bytes right now. A new page subtracts the reserve and uses that as
+                    // the video upload limit; maxWallpaperFileBytes stays the legacy 128 MiB
+                    // value only for pages cached before V66.
+                    .put("localFreeBytes", QuizIntroVideo.freeBytes(context))
                     .put("maxWallpaperDurationMs", 0L)
                     .put("maxWallpaperFileBytes", PolicyVideoValidation.MAX_WALLPAPER_FILE_BYTES)
                     .put("maxQuizDurationMs", PolicyVideoValidation.MAX_QUIZ_DURATION_MS)
@@ -1397,9 +1776,11 @@ object PolicyVideoLibrary {
     }
 
     /**
-     * Deletes a track for one subject only. The subject's background-music and quiz-audio
-     * selections are cleared; other subjects keep theirs. The shared file is removed only
-     * when no other subject still selects it.
+     * Deletes a track for one subject only. The subject's background-music, quiz-audio and
+     * dictation selections are cleared; other subjects keep theirs. Removing a dictation SFX
+     * falls back to the bundled sound and removing a dictation track means "no music" — never
+     * another child's selection. The shared file is removed only when no other subject still
+     * selects it.
      */
     internal fun deleteAudioForSubject(
         context: Context,
@@ -1415,7 +1796,15 @@ object PolicyVideoLibrary {
         val backgroundKey = memberKey(LOCK_AUDIO_KEY, key)
         val quizKey = memberKey(QUIZ_AUDIO_KEY, key)
         val quizEnabledKey = memberKey(QUIZ_AUDIO_ENABLED_KEY, key)
-        val ownKeys = setOf(backgroundKey, quizKey, quizEnabledKey)
+        val dictationSfxKey = memberKey(DICTATION_SFX_KEY, key)
+        val dictationMusicKey = memberKey(DICTATION_MUSIC_KEY, key)
+        val ownKeys = setOf(
+            backgroundKey,
+            quizKey,
+            quizEnabledKey,
+            dictationSfxKey,
+            dictationMusicKey,
+        )
 
         val selected = mutableMapOf<String, String>()
         val quizAudioEnabled = mutableMapOf<String, Boolean>()
@@ -1433,6 +1822,14 @@ object PolicyVideoLibrary {
                 quizAudioEnabled[quizEnabledKey] = prefs.getBoolean(quizEnabledKey, false)
             }
             editor.remove(quizEnabledKey)
+        }
+        if (prefs.getString(dictationSfxKey, null) == target) {
+            selected[dictationSfxKey] = target
+            editor.remove(dictationSfxKey)
+        }
+        if (prefs.getString(dictationMusicKey, null) == target) {
+            selected[dictationMusicKey] = target
+            editor.remove(dictationMusicKey)
         }
         val exists = PolicyAudioLibrary.entry(context, target) != null
         if (!exists && selected.isEmpty()) return EditResult.NotFound
@@ -1471,9 +1868,13 @@ object PolicyVideoLibrary {
         id: String,
         background: PolicyAudioEntry?,
         quiz: PolicyAudioEntry?,
+        dictationSfxId: String? = null,
+        dictationMusicId: String? = null,
     ): JSONArray = JSONArray().apply {
         if (id == background?.id) put("lock")
         if (id == quiz?.id) put("quiz")
+        if (id == dictationSfxId) put("dictation-sfx")
+        if (id == dictationMusicId) put("dictation-music")
     }
 
     private fun audioCloudJson(
@@ -1481,6 +1882,8 @@ object PolicyVideoLibrary {
         local: OfficialAudioLocal?,
         selected: PolicyAudioEntry?,
         quizSelected: PolicyAudioEntry?,
+        dictationSfxId: String? = null,
+        dictationMusicId: String? = null,
     ): JSONObject {
         val progress = OfficialAudioDownloader.progress(track.id)
         val state = when {
@@ -1496,6 +1899,9 @@ object PolicyVideoLibrary {
         return JSONObject()
             .put("id", track.id)
             .put("source", PolicyAudioEntry.SOURCE_OFFICIAL)
+            .put("kind", track.kind)
+            .put("pitched", track.pitched)
+            .put("bpm", track.bpm ?: JSONObject.NULL)
             .put("name", track.name)
             .put("nameEn", track.nameEn)
             .put("artist", track.artist ?: JSONObject.NULL)
@@ -1508,7 +1914,16 @@ object PolicyVideoLibrary {
             .put("state", state)
             .put("selected", track.id == selected?.id)
             .put("quizSelected", track.id == quizSelected?.id)
-            .put("roles", audioRolesJson(track.id, selected, quizSelected))
+            .put(
+                "roles",
+                audioRolesJson(
+                    track.id,
+                    selected,
+                    quizSelected,
+                    dictationSfxId,
+                    dictationMusicId,
+                ),
+            )
             .put(
                 "download",
                 progress?.toJson() ?: JSONObject()
@@ -1519,6 +1934,63 @@ object PolicyVideoLibrary {
                     .put("error", JSONObject.NULL),
             )
     }
+
+    /**
+     * The prototype pack as a normal selectable `keyboard-sfx` entry. `source=local` makes
+     * the parent page treat it as already playable; it is not removable from the page
+     * because its files live in the app's external test directory, not in the audio
+     * library. Its bundled whole-song preview is a public UI asset, so the page can play
+     * it directly without waiting for an editor ticket.
+     */
+    private fun localPackAudioJson(
+        pack: DictationSequencePack,
+        selected: PolicyAudioEntry?,
+        quizSelected: PolicyAudioEntry?,
+        dictationSfxId: String?,
+        dictationMusicId: String?,
+    ): JSONObject = JSONObject()
+        .put("id", pack.id)
+        .put("source", "local")
+        .put("kind", PolicyAudioKind.KEYBOARD_SFX)
+        .put("pitched", false)
+        .put("bpm", JSONObject.NULL)
+        .put("name", pack.name)
+        .put("nameEn", pack.name)
+        .put("artist", JSONObject.NULL)
+        .put("license", "local-prototype")
+        .put("sourceUrl", JSONObject.NULL)
+        .put("sizeBytes", pack.totalBytes)
+        .put("durationMs", pack.durationMs)
+        .put("downloaded", true)
+        .put("downloadedAt", 0L)
+        .put("state", "READY")
+        .put("selected", false)
+        .put("quizSelected", false)
+        .put("deletable", false)
+        .put("segments", pack.segments.size)
+        .put(
+            "previewUrl",
+            if (pack.preview != null) "dictation-preview.mp3" else JSONObject.NULL,
+        )
+        .put(
+            "roles",
+            audioRolesJson(
+                pack.id,
+                selected,
+                quizSelected,
+                dictationSfxId,
+                dictationMusicId,
+            ),
+        )
+        .put(
+            "download",
+            JSONObject()
+                .put("state", "READY")
+                .put("bytes", pack.totalBytes)
+                .put("totalBytes", pack.totalBytes)
+                .put("percent", 100)
+                .put("error", JSONObject.NULL),
+        )
 
     /**
      * The cloud address of an official film, exposed only so the parent page can preview it

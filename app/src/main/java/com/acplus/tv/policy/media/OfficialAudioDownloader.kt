@@ -147,7 +147,9 @@ object OfficialAudioDownloader {
     private suspend fun download(context: Context, track: OfficialAudioTrack) {
         val downloadDir = OfficialAudioStore.downloadDir(context)
         val suffix = track.id.removePrefix("official:")
-        val mediaPart = File(downloadDir, "$suffix.mp3.part")
+        // The object may be MP3 or Ogg; the stored file is always audio.bin, so the temporary
+        // name carries no extension and the probe decides the container.
+        val mediaPart = File(downloadDir, "$suffix.part")
         val staging = File(downloadDir, "$suffix.stage")
         mediaPart.delete()
         staging.deleteRecursively()
@@ -197,6 +199,17 @@ object OfficialAudioDownloader {
                     .put("bytes", track.bytes)
                     .put("durationMs", duration)
                     .put("downloadedAt", System.currentTimeMillis())
+                    .put("kind", track.kind)
+                    .apply {
+                        // Keep the local metadata shape identical to the manifest parser: the
+                        // field only exists on the kind that owns it.
+                        if (track.kind == PolicyAudioKind.KEYBOARD_SFX) {
+                            put("pitched", track.pitched)
+                        }
+                        if (track.kind == PolicyAudioKind.KEYBOARD_MUSIC && track.bpm != null) {
+                            put("bpm", track.bpm)
+                        }
+                    }
                     .toString(),
             )
             install(staging, context, track.id)
@@ -226,7 +239,9 @@ object OfficialAudioDownloader {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
             connection.setRequestProperty("Accept-Encoding", "identity")
-            connection.setRequestProperty("Accept", "audio/mpeg")
+            // Keyboard SFX may be published as Ogg; the catalogue, not the Content-Type,
+            // decides what the object is.
+            connection.setRequestProperty("Accept", "audio/*")
             activeConnection = connection
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw DownloadFailure("AUDIO_NETWORK")
@@ -298,7 +313,7 @@ object OfficialAudioDownloader {
     private fun cleanTemporaryFiles(context: Context, id: String) {
         val suffix = id.removePrefix("official:")
         val downloadDir = OfficialAudioStore.downloadDir(context)
-        File(downloadDir, "$suffix.mp3.part").delete()
+        File(downloadDir, "$suffix.part").delete()
         File(downloadDir, "$suffix.stage").deleteRecursively()
         File(downloadDir, "$suffix.old").deleteRecursively()
     }

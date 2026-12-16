@@ -6,7 +6,8 @@ package com.planyourtv.quiz
  * The ids are the public Bing translator voice names; the shared settings and every shell's
  * TTS client resolve through this one list so a saved voice always maps back to the same id.
  * [ALL] is the parent-selectable Chinese set and stays unchanged; [EN_ALL] is the fixed
- * English set used only for read-aloud correction, never offered in the Chinese picker.
+ * English set used by the read-aloud prompt/correction and dictation prompt clips when the
+ * parent chose the Bing source, never offered in the Chinese picker.
  */
 object QuizSpeechVoices {
     const val DEFAULT = "zh-CN-XiaoxiaoNeural"

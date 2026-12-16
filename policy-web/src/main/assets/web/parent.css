@@ -4136,3 +4136,16 @@ body.phone-shell .parent-media-option-cover,
 body.phone-shell .parent-config-card-frame {
   aspect-ratio: 9 / 16;
 }
+
+/* Dictation sound card */
+.parent-dictation-preview {
+  margin-top: 12px;
+}
+
+.parent-config-audio-progress {
+  padding: 0 14px 12px;
+}
+
+.parent-config-audio-progress .parent-progress-track {
+  margin: 0;
+}

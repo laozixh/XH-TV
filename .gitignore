@@ -24,3 +24,9 @@ tests/
 .dsh-project-memory/
 *.log
 dist/
+
+# Local work/scratch
+.xh-work/
+compile*.txt
+build-*.txt
+errors.txt

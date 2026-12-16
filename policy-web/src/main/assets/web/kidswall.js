@@ -65,6 +65,7 @@
     "/api/parent/media/audio/cancel": "CANCEL_AUDIO",
     "/api/parent/media/audio/select": "SELECT_AUDIO",
     "/api/parent/media/audio/delete": "DELETE_AUDIO",
+    "/api/parent/media/dictation": "SAVE_DICTATION_SOUNDS",
   };
 
   let session = null;
@@ -209,8 +210,11 @@
       xhr.setRequestHeader("Content-Type", "application/octet-stream");
       xhr.setRequestHeader("x-kidswall", "1");
       xhr.responseType = "text";
-      // A large wallpaper can take minutes on a phone leaving the TV's network range.
-      xhr.timeout = 900000;
+      // A wallpaper film has no fixed size cap since V66; scale the stall guard with its size
+      // (one second per 64 KiB, never below the old 15 minutes) instead of cutting a large
+      // upload that is still making progress.
+      const bytes = Number(file && file.size) || 0;
+      xhr.timeout = Math.max(900000, Math.ceil(bytes / (64 * 1024)) * 1000);
       if (typeof onProgress === "function") {
         xhr.upload.onprogress = (event) => {
           if (event && event.lengthComputable) onProgress(event.loaded, event.total);

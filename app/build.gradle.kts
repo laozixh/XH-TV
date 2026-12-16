@@ -48,8 +48,10 @@ android {
         val tvApiBase = (project.findProperty("tvApiBase") as String?)?.trim().orEmpty()
         val tvQbPort = (project.findProperty("tvQbPort") as String?)?.toIntOrNull() ?: 8091
         val tvMediaCatalogUrl = (project.findProperty("tvMediaCatalogUrl") as String?)?.trim().orEmpty()
+            .ifEmpty { "https://media.planyourtv.me/media/policy-videos/manifest.json" }
         val tvMediaCatalogPortraitUrl = (project.findProperty("tvMediaCatalogPortraitUrl") as String?)?.trim().orEmpty()
         val tvAudioCatalogUrl = (project.findProperty("tvAudioCatalogUrl") as String?)?.trim().orEmpty()
+            .ifEmpty { "https://media.planyourtv.me/media/policy-audio/manifest.json" }
         val tvMqttUrl = (project.findProperty("tvMqttUrl") as String?)?.trim().orEmpty()
         val tvMqttTopicPrefix = (project.findProperty("tvMqttTopicPrefix") as String?)?.trim().orEmpty()
         val tvMqttClientPrefix = (project.findProperty("tvMqttClientPrefix") as String?)?.trim().orEmpty().ifEmpty { "tv-app-" }

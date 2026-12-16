@@ -578,6 +578,7 @@
     <string name="policy_quiz_dictation_replay">Қайта тыңдау</string>
     <string name="policy_quiz_dictation_loading_audio">Аудио жүктелуде…</string>
     <string name="policy_quiz_dictation_audio_failed">Аудионы жүктеу мүмкін болмады. Қайта қарап көріңіз.</string>
+    <string name="policy_quiz_speech_bing_failed">Bing дыбысы іске қосылмады. DeepSeek пайдаланыңыз немесе қашықтан басқаруды қосыңыз.</string>
     <string name="policy_quiz_dictation_clear">Тазарту</string>
     <string name="policy_quiz_dictation_submit">Жіберу</string>
     <string name="policy_quiz_dictation_your_answer">Сіздің жауабыңыз</string>
@@ -593,4 +594,8 @@
     <string name="policy_quiz_dictation_keyboard_show">Пернетақта</string>
     <string name="policy_quiz_dictation_keyboard_hide">Жасыру</string>
     <string name="policy_quiz_dictation_physical_hint">Физикалық пернетақтадан теріп, растау үшін Enter басыңыз.</string>
+    <string name="policy_quiz_dictation_sound_on">Дыбыс қосулы</string>
+    <string name="policy_quiz_dictation_sound_off">Дыбыс өшірулі</string>
+    <string name="policy_quiz_dictation_sound_on_desc">Ағылшын диктантының перне дыбыстары қосулы</string>
+    <string name="policy_quiz_dictation_sound_off_desc">Ағылшын диктантының перне дыбыстары өшірулі</string>
 </resources>

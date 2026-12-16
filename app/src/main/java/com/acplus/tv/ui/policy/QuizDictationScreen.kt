@@ -1,7 +1,12 @@
 package com.acplus.tv.ui.policy
 
+import android.content.res.Configuration
+import android.util.Log
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +49,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,14 +57,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -69,14 +81,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.acplus.tv.ProductTraits
 import com.acplus.tv.R
+import com.acplus.tv.policy.media.DictationSequencePackLoader
+import com.acplus.tv.policy.media.LocalPackResult
+import com.acplus.tv.policy.media.PolicyVideoLibrary
 import com.acplus.tv.quiz.DictationDraft
 import com.acplus.tv.quiz.QuizChallenge
+import com.acplus.tv.quiz.QuizSpeechFailure
 import com.acplus.tv.quiz.QuizSpeechPlayer
 import com.acplus.tv.ui.components.CjkBoldText
 import com.acplus.tv.ui.components.Pressable
 import com.acplus.tv.ui.phoneShortLandscape
+import com.acplus.tv.ui.theme.Glyph
+import com.acplus.tv.ui.theme.GlyphIcon
+import com.acplus.tv.ui.theme.LocalReducedMotion
 import com.acplus.tv.ui.theme.Palette
 import com.acplus.tv.ui.theme.Type
 import com.planyourtv.policy.quiz.DictationToken
@@ -97,6 +119,8 @@ private enum class DictationPhase {
     /** The answer is committed; the runtime replaces this page with feedback. */
     DONE,
 }
+
+private const val DICTATION_TAG = "DictationSound"
 
 /**
  * Where focus came from when it left the keyboard or the page action row.
@@ -189,7 +213,59 @@ internal fun QuizDictationQuestionPage(
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Read the child's sound setup once per question. The web page's changes apply from the
+    // next question.
+    val soundConfig = remember(item.questionId) { PolicyVideoLibrary.dictationSound(context) }
+    // Prototype path for the unified sequence model: a developer-pushed pack turns every
+    // letter into the next phrase of a song. Absent means the normal per-child sound stays
+    // in charge; present-but-broken is a visible failure and must not fall back to it.
+    // Hashing every clip takes long enough to trip input-dispatch ANR on a slow TV, so the
+    // verified load runs on an IO thread. Until it returns the normal sound path stays idle:
+    // the child selected the pack, not the built-in ding.
+    var localPackResult by remember { mutableStateOf<LocalPackResult?>(null) }
+    LaunchedEffect(Unit) {
+        localPackResult = withContext(Dispatchers.IO) { DictationSequencePackLoader.load(context) }
+    }
+    val sequencePack = (localPackResult as? LocalPackResult.Ready)?.pack
+    // The prototype pack is a normal selectable key sound in the parent page; it plays only
+    // when the child's stored SFX id points at this pack, never as a hidden override.
+    val sequenceSelected = sequencePack != null && soundConfig.sfxId == sequencePack.id
+    // Start decoding as soon as the pack is selected, not on the first key press. The first
+    // letters then already have their clips; loading never runs on the main thread.
+    LaunchedEffect(sequenceSelected, sequencePack?.id) {
+        val pack = sequencePack ?: return@LaunchedEffect
+        if (sequenceSelected) DictationSequenceSession.prepare(context, pack)
+    }
+    // The guzheng pack is a theme as well as a sound: when it is selected, the matching
+    // landscape/portrait artwork sits behind the whole page; other sounds keep the normal
+    // background. Null while the pack is absent or still loading, so the page never flashes
+    // a theme the child did not choose.
+    val themePainter = if (sequenceSelected) {
+        val landscape = LocalConfiguration.current.orientation ==
+            Configuration.ORIENTATION_LANDSCAPE
+        painterResource(
+            if (landscape) R.drawable.dictation_theme_landscape
+            else R.drawable.dictation_theme_portrait,
+        )
+    } else {
+        null
+    }
+    // The child's own switch. Off is exactly the page without the added layer: no key sound,
+    // no music, no letter hop. The choice is stored per child; a missing identity refuses the
+    // write and the current question still flips locally so the child is never trapped by a
+    // broken store.
+    var soundEnabled by remember(item.questionId) { mutableStateOf(soundConfig.enabled) }
+    val dictationSound = remember(soundConfig) { DictationSoundPlayer(context, soundConfig) }
+    DisposableEffect(dictationSound) {
+        onDispose { dictationSound.release() }
+    }
     var draft by remember(item.questionId) { mutableStateOf(DictationDraft(item.prompt)) }
+    // The one visual effect: the letter that just landed in a slot hops once. Both the
+    // on-screen keys and a physical keyboard go through type(), so the bounce follows either
+    // input without reading any bounds or moving the page layout.
+    var lastTypedSlot by remember(item.questionId) { mutableIntStateOf(-1) }
+    var typeGeneration by remember(item.questionId) { mutableIntStateOf(0) }
     // Per-word phonetic hints under the letter slots. The words are fixed for
     // the question, and a word without data shows nothing.
     val wordHints = remember(item.questionId) {
@@ -215,16 +291,60 @@ internal fun QuizDictationQuestionPage(
     var statusError by remember(item.questionId) { mutableStateOf<Int?>(null) }
     // The corner replay button speaks through the shared quiz player, the
     // same control every other kind puts in that corner. A failed load turns
-    // its icon orange and the status line says why.
+    // its icon orange, and the reason sits immediately left of the speaker
+    // instead of under the phonetic (2026-12-14 user rule).
     val speaking by QuizSpeechPlayer.speaking.collectAsState()
+    val speechFailure by QuizSpeechPlayer.failure.collectAsState()
     var speechFailed by remember(item.questionId) { mutableStateOf(false) }
     var speechStarted by remember(item.questionId) { mutableStateOf(false) }
+    // Music sits under the teacher's voice: a quiet loop while answering, ducked to about a
+    // third of its own level while the prompt speaks, and silent before the first frame.
+    val musicTargetGain = if (!soundEnabled || phase != DictationPhase.ANSWERING) {
+        0f
+    } else {
+        (soundConfig.volume / 100f) * 0.4f * if (speaking) 0.3f else 1f
+    }
+    val musicGain by animateFloatAsState(
+        targetValue = musicTargetGain,
+        animationSpec = tween(durationMillis = if (speaking) 180 else 200),
+        label = "dictation-music-gain",
+    )
+    LaunchedEffect(dictationSound, musicGain) {
+        dictationSound.setMusicGain(musicGain)
+    }
+    LaunchedEffect(dictationSound, soundEnabled, phase) {
+        dictationSound.setMusicActive(
+            soundEnabled && phase == DictationPhase.ANSWERING,
+        )
+    }
+    val musicActiveNow by rememberUpdatedState(
+        soundEnabled && phase == DictationPhase.ANSWERING,
+    )
+    DisposableEffect(lifecycle, dictationSound) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> dictationSound.setMusicActive(false)
+                Lifecycle.Event.ON_START -> dictationSound.setMusicActive(musicActiveNow)
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     // A TV child who hides the page keyboard answers with a physical one:
     // remember that per child, so every later question and restart keeps the
     // physical-keyboard layout. Phone always opens with its keyboard.
     var keyboardVisible by remember(item.questionId) {
         mutableStateOf(ProductTraits.isPhone || !QuizDictationSettings.keyboardHidden())
     }
+    // PHONE-SEAM: the phone layout is touch-first, so nothing holds a control's
+    // focus when the page opens — a TV remote's focus plate would be noise for
+    // a finger. A physical keyboard drives the same focus model as the remote
+    // once one of its keys arrives: arrows walk the on-screen keys, Enter is
+    // the focused control's select, and finishing the word parks on Confirm.
+    // Touch alone never turns this on, so the touch layout stays plate-free.
+    var hardwareKeys by remember { mutableStateOf(false) }
+    val inputFocusEnabled = !ProductTraits.isPhone || hardwareKeys
     val rootFocus = remember { FocusRequester() }
     val firstKeyFocus = remember { FocusRequester() }
     val showKeyboardFocus = remember { FocusRequester() }
@@ -249,6 +369,15 @@ internal fun QuizDictationQuestionPage(
     fun setKeyboardVisible(visible: Boolean) {
         keyboardVisible = visible
         if (!ProductTraits.isPhone) QuizDictationSettings.setKeyboardHidden(!visible)
+    }
+
+    /** Flips the child's own sound switch and persists it for every later question. */
+    fun toggleDictationSound() {
+        val next = !soundEnabled
+        soundEnabled = next
+        if (!PolicyVideoLibrary.setDictationSoundEnabled(context, next)) {
+            Log.e(DICTATION_TAG, "could not persist the child's dictation sound switch")
+        }
     }
 
     /**
@@ -288,7 +417,31 @@ internal fun QuizDictationQuestionPage(
 
     fun type(letter: Char) {
         if (phase != DictationPhase.ANSWERING) return
-        draft = draft.typeLetter(letter)
+        val slot = draft.cursor
+        val next = draft.typeLetter(letter)
+        // A full word or a caret past the last slot changes nothing and must stay silent:
+        // the cue means "this press produced a letter", never "you touched a key".
+        if (next === draft) return
+        draft = next
+        if (soundEnabled) {
+            // Both the on-screen keys and a physical keyboard call type(), so both get one
+            // key sound.
+            lastTypedSlot = slot
+            typeGeneration++
+            when {
+                sequenceSelected -> DictationSequenceSession.play(
+                    context = context,
+                    pack = sequencePack,
+                    masterVolume = soundConfig.volume,
+                    ducked = speaking,
+                )
+                else -> dictationSound.playLetter(
+                    pitchIndex = next.letterIndexInWord(slot),
+                    masterVolume = soundConfig.volume,
+                    ducked = speaking,
+                )
+            }
+        }
     }
 
     fun backspace() {
@@ -347,8 +500,42 @@ internal fun QuizDictationQuestionPage(
         onExit()
     }
 
+    /**
+     * Parks focus where the TV's key model would put it once a hardware key
+     * drives the page: the first letter while the on-screen keyboard is up and
+     * the word is unfinished, Confirm once it is finished, and replay (or
+     * Confirm with something typed) in the physical-keyboard layout.
+     */
+    fun parkHardwareFocus() {
+        runCatching {
+            when {
+                !keyboardVisible -> (if (hasInput()) submitFocus else replayFocus).requestFocus()
+                phase != DictationPhase.ANSWERING -> Unit
+                draft.isComplete() -> submitFocus.requestFocus()
+                else -> firstKeyFocus.requestFocus()
+            }
+        }
+    }
+
     fun handlePhysicalKey(event: KeyEvent): Boolean {
         val native = event.nativeKeyEvent
+        // PHONE-SEAM: the first hardware key switches the touch layout over to
+        // the TV's focus model and parks focus where the TV would have put it.
+        // A direction/select press is swallowed here: it was routed to the page
+        // root, not to the control it just focused, so letting it through would
+        // either do nothing or ride the default focus search. Every later press
+        // reaches the focused control through the normal path (Enter = its
+        // select, arrows = the keyboard's row walk).
+        if (ProductTraits.isPhone && !hardwareKeys && event.type == KeyEventType.KeyDown) {
+            hardwareKeys = true
+            parkHardwareFocus()
+            when (native.keyCode) {
+                NativeKeyEvent.KEYCODE_DPAD_UP, NativeKeyEvent.KEYCODE_DPAD_DOWN,
+                NativeKeyEvent.KEYCODE_DPAD_LEFT, NativeKeyEvent.KEYCODE_DPAD_RIGHT,
+                NativeKeyEvent.KEYCODE_DPAD_CENTER, NativeKeyEvent.KEYCODE_ENTER,
+                NativeKeyEvent.KEYCODE_NUMPAD_ENTER -> return true
+            }
+        }
         // Enter is the focused control's select key, exactly like the
         // remote's OK: on a letter it types that letter, on backspace/clear/
         // show/hide it acts, on a caret key it moves the caret, and on the
@@ -475,13 +662,13 @@ internal fun QuizDictationQuestionPage(
     // after the first letter. Once every letter slot is filled, the answer
     // cannot take more typing, so the remote parks on Confirm and one OK
     // press submits without a trip through the keyboard.
-    LaunchedEffect(item.questionId, keyboardVisible, phase) {
-        if (ProductTraits.isPhone || !keyboardVisible) return@LaunchedEffect
+    LaunchedEffect(item.questionId, keyboardVisible, phase, inputFocusEnabled) {
+        if (!inputFocusEnabled || !keyboardVisible) return@LaunchedEffect
         withFrameNanos { }
         runCatching { firstKeyFocus.requestFocus() }
     }
-    LaunchedEffect(item.questionId, keyboardVisible, phase, draft.isComplete()) {
-        if (ProductTraits.isPhone || !keyboardVisible) return@LaunchedEffect
+    LaunchedEffect(item.questionId, keyboardVisible, phase, draft.isComplete(), inputFocusEnabled) {
+        if (!inputFocusEnabled || !keyboardVisible) return@LaunchedEffect
         if (phase != DictationPhase.ANSWERING || !draft.isComplete()) return@LaunchedEffect
         // Only a caret parked past the last slot means the child just finished
         // typing through the word; completing the set while correcting a
@@ -490,8 +677,8 @@ internal fun QuizDictationQuestionPage(
         withFrameNanos { }
         runCatching { submitFocus.requestFocus() }
     }
-    LaunchedEffect(item.questionId, keyboardVisible, phase, hasInput()) {
-        if (ProductTraits.isPhone || keyboardVisible) return@LaunchedEffect
+    LaunchedEffect(item.questionId, keyboardVisible, phase, hasInput(), inputFocusEnabled) {
+        if (!inputFocusEnabled || keyboardVisible) return@LaunchedEffect
         withFrameNanos { }
         runCatching {
             if (hasInput()) submitFocus.requestFocus() else replayFocus.requestFocus()
@@ -522,12 +709,14 @@ internal fun QuizDictationQuestionPage(
             onCursorLeft = { draft = draft.moveCursor(-1) },
             onCursorRight = { draft = draft.moveCursor(1) },
             onHide = { setKeyboardVisible(false) },
+            soundEnabled = soundEnabled,
+            onToggleSound = ::toggleDictationSound,
             modifier = modifier,
-            firstKeyFocus = if (ProductTraits.isPhone) null else firstKeyFocus,
+            firstKeyFocus = if (inputFocusEnabled) firstKeyFocus else null,
             // Up from the top letter row reaches the answer line above the
             // keyboard, where Left/Right move the caret; Up again reaches the
             // replay control. The grid itself only owns its row moves.
-            upFocus = if (ProductTraits.isPhone) null else answerFocus,
+            upFocus = if (inputFocusEnabled) answerFocus else null,
             // Down from the action row lands on the submit button and Up
             // there returns to the same key, so the walk is retraceable in
             // both layouts (TV, phone portrait, phone/tablet side keyboard).
@@ -558,6 +747,17 @@ internal fun QuizDictationQuestionPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .then(
+                if (themePainter != null) {
+                    Modifier
+                        .paint(themePainter, contentScale = ContentScale.Crop)
+                        // A light scrim keeps the answer line and keyboard readable over
+                        // the bright guzheng strings without hiding the artwork.
+                        .background(Color.Black.copy(alpha = 0.18f))
+                } else {
+                    Modifier
+                },
+            )
             // A full-screen focusable TV root would swallow D-pad searches.
             // The root still previews physical keys from any focused key.
             .then(
@@ -591,15 +791,20 @@ internal fun QuizDictationQuestionPage(
             },
             exitEnabled = phase != DictationPhase.SUBMITTING,
             onExit = ::leave,
-            exitFocusRequester = if (ProductTraits.isPhone) null else exitFocus,
-            exitOnKey = if (ProductTraits.isPhone) {
-                null
-            } else {
+            exitFocusRequester = if (inputFocusEnabled) exitFocus else null,
+            exitOnKey = if (inputFocusEnabled) {
                 linearDpadFocus(next = replayFocus)
+            } else {
+                null
             },
         )
         Spacer(Modifier.height(8.dp))
 
+        val failureHint = when (speechFailure) {
+            QuizSpeechFailure.BING -> stringResource(R.string.policy_quiz_speech_bing_failed)
+            QuizSpeechFailure.OTHER -> stringResource(R.string.policy_quiz_dictation_audio_failed)
+            null -> null
+        }
         val titleRow: @Composable () -> Unit = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -613,30 +818,45 @@ internal fun QuizDictationQuestionPage(
                     ),
                 )
                 Spacer(Modifier.width(10.dp))
-                BasicText(
-                    stringResource(R.string.policy_quiz_dictation_hint),
-                    style = Type.Caption.copy(
-                        color = Palette.SecondaryLabel,
-                        fontSize = if (ProductTraits.isPhone) 11.sp else 14.sp,
-                    ),
-                    modifier = Modifier.weight(1f),
-                )
+                // A silent speaker explains itself right beside the corner
+                // control; the ordinary hint yields the row to it.
+                if (failureHint != null) {
+                    BasicText(
+                        failureHint,
+                        style = Type.Caption.copy(
+                            color = Palette.Orange,
+                            fontSize = if (ProductTraits.isPhone) 11.sp else 14.sp,
+                            textAlign = TextAlign.End,
+                        ),
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    BasicText(
+                        stringResource(R.string.policy_quiz_dictation_hint),
+                        style = Type.Caption.copy(
+                            color = Palette.SecondaryLabel,
+                            fontSize = if (ProductTraits.isPhone) 11.sp else 14.sp,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 // The replay lives in the same corner as every other quiz
                 // kind's read control, on phone, tablet and TV alike.
                 QuizSpeechButton(
                     speaking = speaking,
                     enabled = phase != DictationPhase.SUBMITTING,
-                    focusRequester = if (ProductTraits.isPhone) null else replayFocus,
+                    focusRequester = if (inputFocusEnabled) replayFocus else null,
                     // Left is a dead end at this corner, so it also parks on
                     // the answer line; Right and Down do the same.
-                    previousFocus = if (ProductTraits.isPhone) null else answerFocus,
+                    previousFocus = if (inputFocusEnabled) answerFocus else null,
                     // Down/Right parks on the answer line. Left/Right move
                     // the caret there; Down again reaches the keyboard (or
                     // the page row while it is hidden), so the replay is not
                     // a dead end and the on-screen keyboard stays reachable.
-                    nextFocus = if (ProductTraits.isPhone) null else answerFocus,
-                    upFocus = if (ProductTraits.isPhone) null else exitFocus,
+                    nextFocus = if (inputFocusEnabled) answerFocus else null,
+                    upFocus = if (inputFocusEnabled) exitFocus else null,
                     compact = ProductTraits.isPhone,
                     failed = speechFailed,
                     onClick = ::togglePromptAudio,
@@ -645,14 +865,9 @@ internal fun QuizDictationQuestionPage(
         }
 
         val statusLine: @Composable () -> Unit = {
-            // A failed clip explains itself here now that the replay control
-            // is the corner icon; a submit error keeps priority.
-            val text = statusError?.let { stringResource(it) }
-                ?: if (speechFailed) {
-                    stringResource(R.string.policy_quiz_dictation_audio_failed)
-                } else {
-                    ""
-                }
+            // Only submit errors stay under the card: a failed clip explains
+            // itself next to the corner speaker, not below the phonetic.
+            val text = statusError?.let { stringResource(it) } ?: ""
             if (text.isNotEmpty()) {
                 BasicText(
                     text,
@@ -695,10 +910,11 @@ internal fun QuizDictationQuestionPage(
                         val restore = if (keyboardVisible) focusReturn.actionKey else null
                         when {
                             restore != null -> restore.invoke()
-                            !ProductTraits.isPhone ->
+                            inputFocusEnabled ->
                                 runCatching { answerFocus.requestFocus() }
-                            // Phones keep the answer line touch-only; Up still
-                            // falls back into the keyboard while it is up.
+                            // A touch-only phone keeps the answer line out of
+                            // the focus walk; Up still falls back into the
+                            // keyboard while it is up.
                             keyboardVisible -> focusReturn.lastKey?.invoke()
                         }
                         true
@@ -707,23 +923,10 @@ internal fun QuizDictationQuestionPage(
                 else -> false
             }
         }
-        // The show-keyboard button is the left edge of the row, so Left has no
-        // neighbour: it joins Up in returning to the answer line instead of
-        // dead-ending. The other row buttons keep Left as plain row movement.
-        val showKeyboardActionKey: (KeyEvent) -> Boolean = { event ->
-            if (!ProductTraits.isPhone &&
-                event.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_DPAD_LEFT
-            ) {
-                if (event.type == KeyEventType.KeyDown &&
-                    event.nativeKeyEvent.repeatCount == 0
-                ) {
-                    runCatching { answerFocus.requestFocus() }
-                }
-                true
-            } else {
-                pageActionKey(event)
-            }
-        }
+        // The show-keyboard button keeps ordinary horizontal movement; the
+        // sound switch now lives on the keyboard action row. Up still retraces
+        // the walk through [pageActionKey].
+        val showKeyboardActionKey: (KeyEvent) -> Boolean = pageActionKey
         val submitAction: @Composable () -> Unit = {
             QuizCompactActionButton(
                 label = stringResource(R.string.policy_quiz_confirm_answer),
@@ -766,6 +969,9 @@ internal fun QuizDictationQuestionPage(
                         modifier = Modifier.weight(1f),
                         maxLines = 2,
                     )
+                } else {
+                    // Keeps the existing right-aligned buttons where they are.
+                    Spacer(Modifier.weight(1f))
                 }
                 if (!keyboardVisible) {
                     QuizCompactActionButton(
@@ -808,28 +1014,35 @@ internal fun QuizDictationQuestionPage(
             }
         }
 
+        // The answer line is a focus target once the remote or a physical
+        // keyboard drives the page (TV always; phone after its first hardware
+        // key). Left/Right move the caret there, Up reaches replay, Down
+        // returns to the keyboard; a touch-only phone keeps tapping slots.
+        val answerFocusModifier = if (!inputFocusEnabled) {
+            Modifier
+        } else {
+            Modifier
+                .focusRequester(answerFocus)
+                .onFocusChanged { answerFocused = it.isFocused }
+                .onKeyEvent { handleAnswerKey(it) }
+                .focusable()
+        }
+
         // The TV's one-line answer, capped at the size it shares with the
         // meaning and the phonetic rows (the caller passes no per-word hints:
         // the phonetics have their own band). Phone and tablet draw the same
         // cells through [WrappedDictationSlots] instead.
         val answerLine: @Composable (Modifier, List<String?>, TextUnit?) -> Unit =
             { modifier, hints, maxFontSize ->
-                val focusModifier = if (ProductTraits.isPhone) {
-                    Modifier
-                } else {
-                    Modifier
-                        .focusRequester(answerFocus)
-                        .onFocusChanged { answerFocused = it.isFocused }
-                        .onKeyEvent { handleAnswerKey(it) }
-                        .focusable()
-                }
                 TvDictationSlots(
                     draft = draft,
                     activeSlot = activeSlot,
                     hints = hints,
-                    modifier = modifier.then(focusModifier),
+                    modifier = modifier.then(answerFocusModifier),
                     maxFontSize = maxFontSize,
                     cursorFocused = answerFocused,
+                    lastTypedSlot = lastTypedSlot,
+                    typeGeneration = typeGeneration,
                     onSlotTap = if (ProductTraits.isPhone) {
                         { index ->
                             if (phase == DictationPhase.ANSWERING) draft = draft.setCursor(index)
@@ -848,7 +1061,7 @@ internal fun QuizDictationQuestionPage(
         // leaves, the stack scrolls instead of shrinking to an unreadable
         // size (2026-12-12 user rule).
         val phoneStack: @Composable (Modifier) -> Unit = { modifier ->
-            BoxWithConstraints(modifier) {
+            BoxWithConstraints(modifier.then(answerFocusModifier)) {
                 val meaning = spec.meaning
                 val density = LocalDensity.current
                 val measurer = rememberTextMeasurer()
@@ -1012,6 +1225,8 @@ internal fun QuizDictationQuestionPage(
                         fontSp = fontSp,
                         cursorFocused = answerFocused,
                         hints = wordHints,
+                        lastTypedSlot = lastTypedSlot,
+                        typeGeneration = typeGeneration,
                         onSlotTap = { index ->
                             if (phase == DictationPhase.ANSWERING) {
                                 draft = draft.setCursor(index)
@@ -1247,6 +1462,8 @@ private fun WrappedDictationSlots(
     fontSp: Float,
     cursorFocused: Boolean,
     hints: List<String?> = emptyList(),
+    lastTypedSlot: Int = -1,
+    typeGeneration: Int = 0,
     onSlotTap: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1301,6 +1518,7 @@ private fun WrappedDictationSlots(
                             }
                             is DictationToken.Letter -> DictationSlot(
                                 letter = draft.letterAt(token.index),
+                                uppercase = token.uppercase,
                                 active = token.index == activeSlot,
                                 width = cellWidth,
                                 fontSize = fontSize,
@@ -1310,6 +1528,11 @@ private fun WrappedDictationSlots(
                                 underlineHeight = barWidth,
                                 cornerRadius = (cellWidth.value * 0.25f).coerceIn(6f, 12f).dp,
                                 focused = cursorFocused && token.index == activeSlot,
+                                pulse = if (token.index == lastTypedSlot) {
+                                    typeGeneration
+                                } else {
+                                    0
+                                },
                                 onTap = onSlotTap?.let { tap -> { tap(token.index) } },
                             )
                         }
@@ -1393,6 +1616,8 @@ private fun TvDictationSlots(
     modifier: Modifier = Modifier,
     maxFontSize: TextUnit? = null,
     cursorFocused: Boolean = false,
+    lastTypedSlot: Int = -1,
+    typeGeneration: Int = 0,
     onSlotTap: ((Int) -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()
@@ -1545,6 +1770,7 @@ private fun TvDictationSlots(
                                 }
                                 is DictationToken.Letter -> DictationSlot(
                                     letter = draft.letterAt(token.index),
+                                    uppercase = token.uppercase,
                                     active = token.index == activeSlot,
                                     width = cellWidth,
                                     fontSize = fontSize,
@@ -1554,6 +1780,11 @@ private fun TvDictationSlots(
                                     underlineHeight = barWidth,
                                     cornerRadius = (cellWidth.value * 0.25f).coerceIn(6f, 12f).dp,
                                     focused = cursorFocused && token.index == activeSlot,
+                                    pulse = if (token.index == lastTypedSlot) {
+                                        typeGeneration
+                                    } else {
+                                        0
+                                    },
                                     onTap = onSlotTap?.let { tap -> { tap(token.index) } },
                                 )
                             }
@@ -1580,6 +1811,8 @@ private fun TvDictationSlots(
 @Composable
 private fun DictationSlot(
     letter: Char?,
+    /** The prompt's own case for this slot ("Ms", a sentence start); typing stays case-insensitive. */
+    uppercase: Boolean = false,
     active: Boolean,
     width: Dp,
     fontSize: TextUnit = 22.sp,
@@ -1589,8 +1822,33 @@ private fun DictationSlot(
     underlineHeight: Dp = 2.dp,
     cornerRadius: Dp = 6.dp,
     focused: Boolean = false,
+    /** Bumped when this slot just received a letter; 0 means no hop. */
+    pulse: Int = 0,
     onTap: (() -> Unit)? = null,
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    // Only the letter moves. The slot box, its focus ring and the underline stay exactly
+    // where they are, so the page layout and the caret position never change.
+    val letterHop = remember { Animatable(0f) }
+    val hopPx = with(LocalDensity.current) {
+        (if (ProductTraits.isPhone) 4.dp else 6.dp).toPx()
+    }
+    LaunchedEffect(pulse, reducedMotion) {
+        // Typing the next letter moves the pulse to the next slot. The previous slot's
+        // running animation is cancelled at whatever value it had, so a slot without a
+        // pulse must park at rest; otherwise every quickly typed letter stays slightly
+        // raised and scaled, and the whole sentence reads as raised letter bottoms.
+        if (pulse <= 0 || reducedMotion) {
+            letterHop.snapTo(0f)
+            return@LaunchedEffect
+        }
+        letterHop.snapTo(0f)
+        letterHop.animateTo(1f, tween(durationMillis = 90))
+        letterHop.animateTo(0f, tween(durationMillis = 130))
+    }
+    // Bold is switched only when the hop starts/ends, not on every frame: the size and
+    // position stay in the graphics layer, so the slot never re-lays out during the bounce.
+    val emphasized by remember { derivedStateOf { letterHop.value > 0.02f } }
     // The slot under the cursor shows an input caret instead of staying a
     // blank underline: a thin bar that blinks like the caret in a text field,
     // so the child can see where the next letter goes. The state flips twice
@@ -1644,10 +1902,27 @@ private fun DictationSlot(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                letter != null -> BasicText(
-                    letter.toString(),
-                    style = Type.Title.copy(fontSize = fontSize, color = Palette.Label),
-                )
+                letter != null -> Box(
+                    modifier = Modifier.graphicsLayer {
+                        translationY = -hopPx * letterHop.value
+                        val scale = 1f + 0.20f * letterHop.value
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                ) {
+                    BasicText(
+                        if (uppercase) letter.uppercaseChar().toString() else letter.toString(),
+                        style = Type.Title.copy(
+                            fontSize = fontSize,
+                            color = Palette.Label,
+                            fontWeight = if (emphasized) {
+                                FontWeight.Bold
+                            } else {
+                                Type.Title.fontWeight
+                            },
+                        ),
+                    )
+                }
                 active && caretOn -> Box(
                     modifier = Modifier
                         .width(caretWidth)
@@ -1677,13 +1952,13 @@ private val KeyboardLetterRows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
 /** Action-row key widths; the multi-word jump only exists for a phrase. */
 private fun keyboardActionWeights(multiWord: Boolean): List<Float> =
-    // Backspace, (space), clear, caret left, caret right, hide. The two wide
-    // action keys gave up part of their weight so the caret keys fit without
-    // changing the keyboard's outer size.
+    // Backspace, (space), clear, caret left, caret right, sound, hide. The
+    // sound switch takes part of the hide key's width, so the row keeps its
+    // outer size and every key still fits one line on the narrowest phone.
     if (multiWord) {
-        listOf(1.4f, 2.6f, 1.3f, 0.8f, 0.8f, 1.5f)
+        listOf(1.3f, 2.4f, 1.2f, 0.75f, 0.75f, 0.8f, 1.2f)
     } else {
-        listOf(1.4f, 1.3f, 0.8f, 0.8f, 1.5f)
+        listOf(1.3f, 1.2f, 0.75f, 0.75f, 0.8f, 1.2f)
     }
 
 /**
@@ -1708,7 +1983,7 @@ private fun keyContentColor(
  * only on-screen input for the slots: the page never attaches a system IME, so
  * the keyboard can never cover the slots or the submit row on a short window.
  * The action row carries backspace, the word jump (multi-word prompts only),
- * clear and hide.
+ * clear, the caret keys, the key-sound switch and hide.
  *
  * The rows hold different key counts and the action row uses weighted keys,
  * so Compose's spatial search can lose the row-to-row move on TV. The keyboard
@@ -1730,6 +2005,8 @@ private fun DictationKeyboard(
     onCursorLeft: () -> Unit,
     onCursorRight: () -> Unit,
     onHide: () -> Unit,
+    soundEnabled: Boolean,
+    onToggleSound: () -> Unit,
     modifier: Modifier = Modifier,
     firstKeyFocus: FocusRequester? = null,
     upFocus: FocusRequester? = null,
@@ -1883,7 +2160,8 @@ private fun DictationKeyboard(
     val clearIndex = if (multiWord) 2 else 1
     val leftIndex = clearIndex + 1
     val rightIndex = clearIndex + 2
-    val hideIndex = clearIndex + 3
+    val soundIndex = clearIndex + 3
+    val hideIndex = clearIndex + 4
 
     Column(
         modifier = modifier
@@ -2041,6 +2319,36 @@ private fun DictationKeyboard(
                     maxLines = 1,
                 )
             }
+            // The child's own key-sound switch rides the action row: Left/Right
+            // walk across it and Up/Down treat it like any other key, so the
+            // grid keeps one navigation model.
+            DictationKeyBox(
+                weight = actionWeights[soundIndex],
+                height = keyHeight,
+                enabled = enabled,
+                label = stringResource(
+                    if (soundEnabled) {
+                        R.string.policy_quiz_dictation_sound_on_desc
+                    } else {
+                        R.string.policy_quiz_dictation_sound_off_desc
+                    },
+                ),
+                onClick = onToggleSound,
+                active = soundEnabled,
+                focusRequester = actionRequesters[soundIndex],
+                onFocused = focusAction(soundIndex),
+            ) { focused ->
+                GlyphIcon(
+                    glyph = if (soundEnabled) Glyph.Speaker else Glyph.SpeakerMuted,
+                    color = when {
+                        !enabled -> Palette.SecondaryLabel
+                        focused -> Palette.OnFocus
+                        soundEnabled -> Palette.Orange
+                        else -> Palette.SecondaryLabel
+                    },
+                    size = if (tv) 22.dp else 18.dp,
+                )
+            }
             DictationKeyBox(
                 weight = actionWeights[hideIndex],
                 height = keyHeight,
@@ -2124,6 +2432,11 @@ private fun RowScope.DictationKeyBox(
      * an orange ring, so both states read at once.
      */
     hinted: Boolean = false,
+    /**
+     * A stateful key (the key-sound switch): an orange-tinted plate and ring while
+     * it is on, without the solid hint plate reserved for the next letters.
+     */
+    active: Boolean = false,
     focusRequester: FocusRequester? = null,
     onFocused: ((Boolean) -> Unit)? = null,
     content: @Composable (focused: Boolean) -> Unit,
@@ -2149,17 +2462,21 @@ private fun RowScope.DictationKeyBox(
                         !enabled -> Palette.FillStrong.copy(alpha = 0.35f)
                         state.focused -> Palette.Focus
                         hinted -> Palette.Orange
+                        active -> Palette.Orange.copy(alpha = 0.18f)
                         else -> Palette.FillStrong.copy(alpha = 0.7f)
                     },
                 )
                 .then(
                     // The fill already marks a hinted key; only a focused hint
                     // keeps the ring so the white focus plate still reads as
-                    // both focused and hinted.
-                    if (enabled && hinted && state.focused) {
-                        Modifier.border(2.dp, Palette.Orange, shape)
-                    } else {
-                        Modifier
+                    // both focused and hinted. An active key keeps a quieter
+                    // ring while it is unfocused, so its on state never hides.
+                    when {
+                        !enabled -> Modifier
+                        hinted && state.focused -> Modifier.border(2.dp, Palette.Orange, shape)
+                        active && !state.focused ->
+                            Modifier.border(1.dp, Palette.Orange.copy(alpha = 0.65f), shape)
+                        else -> Modifier
                     },
                 ),
             contentAlignment = Alignment.Center,

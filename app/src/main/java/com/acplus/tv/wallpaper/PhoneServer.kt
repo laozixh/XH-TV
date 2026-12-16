@@ -26,6 +26,7 @@ import com.acplus.tv.settings.KidsLock
 import com.acplus.tv.settings.Restricted
 import com.acplus.tv.settings.RestrictedKind
 import com.acplus.tv.settings.RestrictedRules
+import com.acplus.tv.policy.ParentWallpaperSoundSettings
 import com.acplus.tv.guard.HomeGuardService
 import com.acplus.tv.guard.KidsWatch
 import com.planyourtv.web.KidsWallAdmin
@@ -146,6 +147,9 @@ class PhoneServer private constructor(private val context: Context, private val 
                     val on = f["on"] == "1"
                     val known = when (f["key"]) {
                         "wallpaperAlwaysMoves" -> { onMain { AerialSettings.chooseWallpaperAlwaysMoves(on) }; true }
+                        // The product's own switch, under the one above; it follows the same
+                        // page and stays off the child desktop and the screensaver.
+                        "parentWallpaperSound" -> ParentWallpaperSoundSettings.setEnabled(on)
                         "showWeather" -> { onMain { AerialSettings.chooseShowWeather(on) }; true }
                         "screensaverClock" -> { onMain { AerialSettings.chooseScreensaverClock(on) }; true }
                         else -> false
@@ -321,6 +325,7 @@ class PhoneServer private constructor(private val context: Context, private val 
             .put("videoRoom", ScreensaverVideos.room(context))
             .put("focusStyle", AerialSettings.focusStyle.key)
             .put("wallpaperAlwaysMoves", AerialSettings.wallpaperAlwaysMoves)
+            .put("parentWallpaperSound", ParentWallpaperSoundSettings.isEnabled())
             .put("showWeather", AerialSettings.showWeather)
             .put("screensaverClock", AerialSettings.screensaverClock)
             .put("wallpapers", list)

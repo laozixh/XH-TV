@@ -12081,9 +12081,10 @@ let presetBank = { bankId: "", total: 0, available: 0 };
       xhr.open("POST", requestPath, true);
       for (const name of Object.keys(headers)) xhr.setRequestHeader(name, headers[name]);
       xhr.responseType = "text";
-      // A 128 MB wallpaper can take minutes on a phone backing away from the TV; this is
-      // a stall guard, not a throughput target.
-      xhr.timeout = 900000;
+      // A wallpaper film has no fixed size cap since V66; this is a stall guard scaled to the
+      // file's size (one second per 64 KiB, never below 15 minutes), not a throughput target.
+      const bytes = Number(file && file.size) || 0;
+      xhr.timeout = Math.max(900000, Math.ceil(bytes / (64 * 1024)) * 1000);
       if (typeof onProgress === "function") {
         xhr.upload.onprogress = (event) => {
           if (event && event.lengthComputable) onProgress(event.loaded, event.total);

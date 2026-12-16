@@ -62,6 +62,21 @@ data class QuizSpeechSettings(
     /** Cloud manual replay gate: only the selected content parts matter. */
     val cloudManualActive: Boolean get() = hasContent
 
+    /**
+     * The source a local reading must use, or null when it has to stay silent.
+     *
+     * Every local page resolves the source here: the explicit Bing choice always
+     * plays, DeepSeek plays only while its key and official host are available,
+     * and an unavailable DeepSeek choice never falls back to another provider.
+     * Question, answer, read-aloud and dictation clips all share this rule; the
+     * cloud branches above do not consult it.
+     */
+    fun localPlaybackSource(deepSeekAvailable: Boolean): QuizSpeechSource? = when (source) {
+        QuizSpeechSource.BING -> QuizSpeechSource.BING
+        QuizSpeechSource.DEEPSEEK ->
+            QuizSpeechSource.DEEPSEEK.takeIf { deepSeekAvailable }
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("initialized", initialized)
         .put("enabled", enabled)

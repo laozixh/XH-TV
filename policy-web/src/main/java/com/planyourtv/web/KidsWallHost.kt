@@ -32,6 +32,7 @@ enum class KidsWallAction {
     CANCEL_AUDIO,
     SELECT_AUDIO,
     DELETE_AUDIO,
+    SAVE_DICTATION_SOUNDS,
     ;
 
     companion object {
@@ -83,6 +84,11 @@ interface KidsWallHost {
 
     fun audioPlayback(context: Context, subject: KidsWallSubject, id: String): LocalMediaPlayback?
 
+    /**
+     * The largest declared media upload accepted before any bytes are read. [Long.MAX_VALUE]
+     * means no fixed cap: the shell's receiver still rejects an upload by free space before
+     * reading, so an oversized Content-Length is refused without writing to the TV.
+     */
     fun mediaMaxRequestBytes(): Long
 
     fun audioMaxBytes(): Long
