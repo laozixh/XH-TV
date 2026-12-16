@@ -64,11 +64,11 @@ XH-TV 是一款独立的 Android TV 桌面（Launcher）：以 **AC-Plus-TV**（
 
 - `tvApiBase` 非空时 `CLOUD_ENABLED=true`，安装远程管理/云端政策适配器。
 - 云端壁纸库（媒体/音频目录）在配置了 `tvMediaCatalogUrl` 等目录地址后即可使用，即使不启用远程管理后端。
-- 不配置时所有云端目录 URL 为空，云端壁纸库保持关闭但代码与本地儿童墙库（`KidsWallLibraryHost`）仍保留。
+- 默认已配置官方媒体目录（`https://media.planyourtv.me/media/policy-videos/manifest.json` 与 `.../policy-audio/manifest.json`），可用 `-PtvMediaCatalogUrl=` 等参数覆盖或置空关闭。
 
 ### 更新源
 
-`app/src/main/java/com/acplus/tv/update/Updates.kt` 中的 `UPDATE_REPO` 当前为 `xh-tv/xh-tv`。发布仓库确定后，把该常量改为实际的 XH-TV 仓库地址即可（`owner/repo`），并在 Releases 中上传：
+`app/src/main/java/com/acplus/tv/update/Updates.kt` 中的 `UPDATE_REPO` 当前为 `laozixh/XH-TV`。在 Releases 中上传：
 
 - `version.txt`（最新版本名）
 - `notes.json`（更新说明）

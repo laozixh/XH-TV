@@ -53,7 +53,7 @@ object Updates {
     private const val PREFS = "updates"
     // XH-TV update channel. Point UPDATE_REPO at the xh-tv repository when it is published.
     // Publish version.txt, notes.json and per-flavor APKs as release assets.
-    private const val UPDATE_REPO = "xh-tv/xh-tv"
+    private const val UPDATE_REPO = "laozixh/XH-TV"
     private const val GITHUB_BASE = "https://github.com/$UPDATE_REPO/releases/latest/download"
     private val VERSION_URLS = listOf("$GITHUB_BASE/version.txt")
     private val NOTES_URLS = listOf("$GITHUB_BASE/notes.json")
