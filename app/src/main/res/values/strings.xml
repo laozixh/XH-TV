@@ -378,8 +378,6 @@
     <string name="slimming_toast_not_installed">Not installed %1$s, skipped</string>
     <string name="store_title">App Store</string>
     <string name="store_subtitle">Official direct downloads · Auto update check</string>
-    <string name="wp_author_wechat">Author WeChat</string>
-    <string name="wp_buy_coffee">Buy Me a Coffee ☕️</string>
     <string name="menu_grant_install">Grant Install Permission</string>
     <string name="super_control_restore_account">Restore keep-alive account</string>
     <string name="guard_channel_name">Guard status</string>

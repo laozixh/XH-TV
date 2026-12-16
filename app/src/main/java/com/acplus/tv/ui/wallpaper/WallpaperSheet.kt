@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -368,31 +367,6 @@ fun WallpaperSheet(
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Group {
-                    var qrFocused by remember { mutableStateOf(false) }
-                    val borderColor = if (qrFocused) Color.White.copy(alpha = 0.85f) else Color.Transparent
-                    val bgColor = if (qrFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(bgColor)
-                            .border(2.dp, borderColor, RoundedCornerShape(18.dp))
-                            .onFocusChanged {
-                                if (it.isFocused && !qrFocused) com.acplus.tv.system.Sounds.focusMoved()
-                                qrFocused = it.isFocused
-                            }
-                            .focusable()
-                            .padding(horizontal = 16.dp, vertical = 18.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AuthorQrCard(R.drawable.qr_author_wechat, R.string.wp_author_wechat)
-                        AuthorQrCard(R.drawable.qr_buy_coffee, R.string.wp_buy_coffee)
-                        AuthorQrCard(R.drawable.qr_buy_coffee_alipay, R.string.wp_buy_coffee)
-                    }
-                }
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.cc_about)
                 Group(stringResource(R.string.cc_about_version, Updates.current) + if (BuildConfig.FLAVOR == "guard") " · NoHome" else "") { note ->
@@ -641,25 +615,6 @@ private fun ScreensaverChoice(onStart: () -> Unit, onFocusMode: (ScreensaverMode
                 BasicText(stringResource(R.string.ss_start), style = Type.Body.copy(color = fg))
             }
         }
-    }
-}
-
-@Composable
-private fun AuthorQrCard(drawableRes: Int, labelRes: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(128.dp).smoothBackground(Color.White, 16.dp).padding(10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(drawableRes),
-                contentDescription = stringResource(labelRes),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        BasicText(stringResource(labelRes), style = Type.Caption.copy(color = Palette.Label))
     }
 }
 

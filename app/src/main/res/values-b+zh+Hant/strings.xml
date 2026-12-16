@@ -377,7 +377,5 @@
     <string name="slimming_toast_not_installed">未安裝%1$s，略過</string>
     <string name="store_title">應用市場</string>
     <string name="store_subtitle">官方直連下載 · 自動偵測更新</string>
-    <string name="wp_author_wechat">作者微信</string>
-    <string name="wp_buy_coffee">請作者喝咖啡 ☕️</string>
     <string name="menu_grant_install">賦予安裝軟體權限</string>
 </resources>
